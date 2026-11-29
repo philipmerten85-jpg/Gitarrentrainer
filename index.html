@@ -409,12 +409,15 @@ E|-----------------------------|</textarea>
     <label class="set"><div><b>B</b> · Handy nah an der Gitarre<small>Ca. 15–20 cm vor dem Schallloch, unteres Ende (Mikrofon) zur Gitarre</small></div><input type="radio" name="recTake" value="B"></label>
     <label class="set"><div><b>C</b> · Notenständer, iPhone-Filter an<small>Wie A, aber mit den Sprachfiltern des iPhones – zum Vergleich</small></div><input type="radio" name="recTake" value="C"></label>
     <div style="font-size:13px;color:var(--mute);margin:8px 0">Beim Start: 4 Sekunden ganz still sein. Dann einfach den großen Anweisungen folgen. Normal spielen, nichts abdämpfen außer wenn es dort steht.</div>
+    <details style="margin:0 0 10px;font-size:13px"><summary style="color:var(--amber)">Pentatonik vorher ansehen</summary><pre id="recPenPrev" style="font-family:var(--mono);font-size:13px;line-height:1.3;margin:8px 0 0;padding:10px 12px;background:var(--card);border-radius:10px;overflow-x:auto"></pre></details>
     <button class="btn pri" id="recGo" style="width:100%">Aufnahme starten</button>
   </div>
   <div id="recRun" style="display:none;text-align:center">
     <div id="recStep" style="font-size:13px;color:var(--mute)"></div>
     <div id="recCue" style="font-size:30px;font-weight:800;margin:14px 0 6px;line-height:1.2"></div>
     <div id="recHint" style="font-size:14px;color:var(--mute);min-height:20px"></div>
+    <pre id="recTab" style="display:none;text-align:left;font-family:var(--mono);font-size:13px;line-height:1.3;margin:12px auto 0;padding:10px 12px;background:var(--card);border-radius:10px;max-width:100%;overflow-x:auto"></pre>
+    <div id="recNext" style="font-size:12px;color:var(--mute);margin-top:8px;min-height:16px"></div>
     <div style="height:10px;background:var(--card);border-radius:6px;margin:16px 0 6px;overflow:hidden"><div id="recLvl" style="height:100%;width:0;background:var(--amber)"></div></div>
     <div style="height:4px;background:var(--card);border-radius:3px;overflow:hidden"><div id="recProg" style="height:100%;width:0;background:var(--mute)"></div></div>
     <button class="btn" id="recStop" style="width:100%;margin-top:14px">Abbrechen</button>
@@ -1845,18 +1848,26 @@ newCoachRound();updGoal();
 (function(){
   // Ablauf mit festen Zeiten: so lässt sich später jede Stelle der Aufnahme dem gespielten Ton zuordnen
   const SEQ=[];let t=0;
-  const add=(dur,cue,hint,midi,kind)=>{SEQ.push({t0:+t.toFixed(2),t1:+(t+dur).toFixed(2),cue,hint:hint||'',midi:midi==null?null:midi,kind:kind||'note'});t+=dur;};
+  const add=(dur,cue,hint,midi,kind,tab)=>{SEQ.push({t0:+t.toFixed(2),t1:+(t+dur).toFixed(2),cue,hint:hint||'',midi:midi==null?null:midi,kind:kind||'note',tab:tab||null});t+=dur;};
+  const STRM=[64,59,55,50,45,40];const one=(st,f)=>[[st,f]];
   add(4,'Ganz still','Nicht spielen – die App misst den Raum',null,'silence');
-  [['tiefe E-Saite',40],['A-Saite',45],['D-Saite',50],['G-Saite',55],['H-Saite',59],['hohe e-Saite',64]].forEach(([n,m])=>add(3,n+' leer','Einmal anschlagen und klingen lassen',m));
-  [[1,41],[3,43],[5,45],[7,47]].forEach(([b,m])=>add(2.2,'tiefe E · Bund '+b,'Einmal anschlagen',m));
-  [[2,47],[3,48],[5,50]].forEach(([b,m])=>add(2.2,'A-Saite · Bund '+b,'Einmal anschlagen',m));
+  [['tiefe E-Saite',40],['A-Saite',45],['D-Saite',50],['G-Saite',55],['H-Saite',59],['hohe e-Saite',64]].forEach(([n,m],i)=>add(3,n+' leer','Einmal anschlagen und klingen lassen',m,'note',one(5-i,0)));
+  [[1,41],[3,43],[5,45],[7,47]].forEach(([b,m])=>add(2.2,'tiefe E · Bund '+b,'Einmal anschlagen',m,'note',one(5,b)));
+  [[2,47],[3,48],[5,50]].forEach(([b,m])=>add(2.2,'A-Saite · Bund '+b,'Einmal anschlagen',m,'note',one(4,b)));
   add(1.5,'Abdämpfen','Alle Saiten mit der Hand stoppen',null,'silence');
-  [['G-Saite · Bund 2',57],['H-Saite · Bund 1',60],['hohe e · Bund 3',67]].forEach(([n,m])=>add(2.6,n,'LEISE anschlagen',m,'soft'));
+  [['G-Saite · Bund 2',57,2,2],['H-Saite · Bund 1',60,1,1],['hohe e · Bund 3',67,0,3]].forEach(([n,m,st,f])=>add(2.6,n,'LEISE anschlagen',m,'soft',one(st,f)));
   add(1.5,'Abdämpfen','',null,'silence');
-  add(9,'E-Moll-Pentatonik','Aufwärts und wieder runter, zügig wie beim Üben',null,'free');
+  const PEN=[[5,0],[5,3],[4,0],[4,2],[3,0],[3,2],[2,0],[2,2],[1,0],[1,3],[0,0],[0,3]];
+  add(16,'E-Moll-Pentatonik','Von links nach rechts, in deinem Tempo – wird nicht bewertet',null,'free',PEN.concat(PEN.slice(0,-1).reverse()));
   add(3,'Ganz still','Gleich fertig',null,'silence');
   const TOTAL=t;
 
+  const SN=['e','H','G','D','A','E'];
+  function tabBlock(tab,w){const L=SN.map(()=>[]);tab.forEach(([st,f])=>{SN.forEach((_,i)=>{const fs=String(f);L[i].push(i===st?'<b style="color:var(--amber)">'+fs+'</b>'+'-'.repeat(w-fs.length):'-'.repeat(w));});});
+    return SN.map((n,i)=>n+'|-'+L[i].join('')+'|').join('\n');}
+  function tabHtml(tab){if(!tab)return '';if(tab.length<=4)return tabBlock(tab,4);
+    const up=tab.slice(0,12),down=tab.slice(12);
+    return '<span style="color:var(--mute)">① rauf</span>\n'+tabBlock(up,3)+(down.length?'\n\n<span style="color:var(--mute)">② runter</span>\n'+tabBlock(down,3):'');}
   let rec=null; // {ac,stream,sp,chunks,start,raf,take,settings,wasOn}
   let lastFile=null;
   const show3=w=>{['recSetup','recRun','recDone'].forEach(id=>$('#'+id).style.display=id===w?'block':'none');};
@@ -1905,14 +1916,14 @@ newCoachRound();updGoal();
     rec={ac:ac2,stream:st,src:src2,sp,chunks,take,settings,wasOn,raf:0,start:0};
     show3('recRun');
     // 1 s Vorlauf, damit iOS das Mikro „aufgeweckt“ hat
-    $('#recCue').textContent='Gleich geht’s los …';$('#recHint').textContent='';$('#recStep').textContent='Aufnahme '+take;
+    $('#recCue').textContent='Gleich geht’s los …';$('#recHint').textContent='';$('#recTab').style.display='none';$('#recNext').textContent='Danach: '+SEQ[0].cue;$('#recStep').textContent='Aufnahme '+take;
     await new Promise(r=>setTimeout(r,1000));if(!rec)return;
     started=true;rec.start=performance.now();
     let lastI=-1;
     const loop=()=>{if(!rec)return;const el=(performance.now()-rec.start)/1000;
       $('#recLvl').style.width=Math.min(100,peak*140)+'%';$('#recProg').style.width=Math.min(100,el/TOTAL*100)+'%';
       const i=SEQ.findIndex(x=>el>=x.t0&&el<x.t1);
-      if(i!==lastI&&i>=0){lastI=i;const x=SEQ[i];$('#recCue').textContent=x.cue;$('#recHint').textContent=x.hint;$('#recStep').textContent='Aufnahme '+take+' · Schritt '+(i+1)+' von '+SEQ.length;}
+      if(i!==lastI&&i>=0){lastI=i;const x=SEQ[i];$('#recCue').textContent=x.cue;$('#recHint').textContent=x.hint;$('#recTab').innerHTML=tabHtml(x.tab);$('#recTab').style.display=x.tab?'inline-block':'none';const nx=SEQ[i+1];$('#recNext').textContent=nx?'Danach: '+nx.cue:'';$('#recStep').textContent='Aufnahme '+take+' · Schritt '+(i+1)+' von '+SEQ.length;}
       if(el>=TOTAL){finishRec();return;}
       rec.raf=requestAnimationFrame(loop);};
     rec.raf=requestAnimationFrame(loop);}
@@ -1939,6 +1950,7 @@ newCoachRound();updGoal();
     if(!lastFile)return;
     try{if(navigator.canShare&&navigator.canShare({files:[lastFile]})){await navigator.share({files:[lastFile],title:lastFile.name});return;}}catch(e){if(e&&e.name==='AbortError')return;}
     const a=document.createElement('a');a.href=URL.createObjectURL(lastFile);a.download=lastFile.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);}
+  $('#recPenPrev').innerHTML=tabHtml(SEQ.find(x=>x.kind==='free').tab);
   $('#recOpen').onclick=openRec;
   $('#recGo').onclick=go;
   $('#recStop').onclick=async()=>{await stopAll();show3('recSetup');};
