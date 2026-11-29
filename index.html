@@ -915,8 +915,15 @@ let song=null,songFrom=0,songTo=0,baseBeat=0,songSpeed=1,yt=null,ytOK=false,ytAp
 
 // ---------- Audio ----------
 let ac=null,analyser=null,buf=null,micOn=false,stream=null,wake=null;
+// iPhone: Im Lautlos-Modus schaltet Safari Web-Klänge stumm. Als Musik-App melden wir uns daher als
+// „Wiedergabe“ an (ohne Mikro) bzw. „Wiedergabe und Aufnahme“ (mit Mikro) – beides ignoriert den Lautlos-Schalter.
+let unlockEl=null;
+function audioMode(){try{if(navigator.audioSession){navigator.audioSession.type=micOn?'play-and-record':'playback';return;}}catch(e){}
+  // ältere iOS-Versionen: ein stummes, laufendes Audio-Element schaltet auf „Wiedergabe“
+  if(!unlockEl&&!micOn){try{unlockEl=new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=');unlockEl.loop=true;unlockEl.volume=0.01;unlockEl.setAttribute('playsinline','');unlockEl.play().catch(()=>{});}catch(e){}}}
+document.addEventListener('pointerdown',()=>{audioMode();try{ensureAC();}catch(e){}},{capture:true});
 function ensureAC(){
-  if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();}
+  if(!ac){audioMode();ac=new (window.AudioContext||window.webkitAudioContext)();}
   if(ac.state!=='running')ac.resume();
   return ac;}
 function click(acc){
@@ -973,7 +980,7 @@ async function startMic(){
   if(micInfo.bt){const b=$('#banner');b.style.display='block';b.innerHTML='<b>🎧 Kopfhörer-Mikro aktiv:</b> '+(micInfo.label||'Bluetooth')+'. Eigene Empfindlichkeit und '+micLat+' ms Verzögerungsausgleich sind eingestellt. Für die Gitarre ist meist das iPhone-Mikro genauer – umstellen unter Fortschritt → Einstellungen → Mikrofon.';setTimeout(()=>{if(micInfo.bt)b.style.display='none';},9000);}
 }
 async function toggleMic(){
-  if(micOn){stream&&stream.getTracks().forEach(t=>t.stop());micOn=false;store.set('gt-mic',0);updMic();return;}
+  if(micOn){stream&&stream.getTracks().forEach(t=>t.stop());micOn=false;store.set('gt-mic',0);audioMode();updMic();return;}
   try{await startMic();if(src==='coach'&&!running)newCoachRound();}
   catch(e){
     micOn=false;const b=$('#banner');b.style.display='block';
