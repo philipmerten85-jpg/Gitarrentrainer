@@ -794,7 +794,7 @@ async function startMic(){
   const s=ac.createMediaStreamSource(stream);analyser=ac.createAnalyser();analyser.fftSize=4096;buf=new Float32Array(4096);
   const mute=ac.createGain();mute.gain.value=0;
   s.connect(analyser);analyser.connect(mute).connect(ac.destination);setupSpec(s,mute);
-  D=ac.sampleRate>30000?2:1;ds=new Float32Array(4096/D);floorRms=.003;playLvl=0;lvlHist=[];micOn=true;store.set('gt-mic',1);$('#banner').style.display='none';
+  D=ac.sampleRate>30000?2:1;ds=new Float32Array(4096/D);floorRms=.0015;playLvl=0;lvlHist=[];micOn=true;store.set('gt-mic',1);$('#banner').style.display='none';
   loadMicProf();fillMicSel();
   if(micInfo.bt){const b=$('#banner');b.style.display='block';b.innerHTML='<b>🎧 Kopfhörer-Mikro aktiv:</b> '+(micInfo.label||'Bluetooth')+'. Eigene Empfindlichkeit und '+micLat+' ms Verzögerungsausgleich sind eingestellt. Für die Gitarre ist meist das iPhone-Mikro genauer – umstellen unter Fortschritt → Einstellungen → Mikrofon.';setTimeout(()=>{if(micInfo.bt)b.style.display='none';},9000);}
 }
@@ -839,7 +839,7 @@ let hist=[],stableMidi=null,cents=0,rms=0,rmsSlow=0,onsetFlag=true,lastHitTime=0
 let D=2,ds=new Float32Array(2048),floorRms=.003,lastOnsetT=0,tunBuf=[],calRun=null;
 const cal=store.get('gt-cal',{a4:440,off:0});
 // Schwelle passt sich automatisch dem Grundrauschen im Raum an; der Regler ist nur noch der Abstand dazu
-const thr=()=>Math.max(.0006,Math.min(.02,floorRms*(+$('#sens').value/10)));
+const thr=()=>Math.max(.0003,Math.min(.02,floorRms*(+$('#sens').value/10)));
 function listen(){
   if(!micOn||!analyser){stableMidi=null;return;}
   if(ac.state!=='running'){stableMidi=null;rms=0;return;}
@@ -848,7 +848,7 @@ function listen(){
   const th=thr(),now=performance.now();
   // alles in echter Zeit statt in Bildern: das iPhone liefert mal 60, mal nur 30 Bilder/s (Stromsparmodus, Wärme)
   const fr=Math.min(4,Math.max(.25,(now-(lastListen||now-16.7))/16.7));lastListen=now;
-  if(rms<th){const a=1-Math.pow(.97,fr);floorRms=Math.max(.0002,floorRms*(1-a)+rms*a);if(!silent)silentSince=now;silent++;if(now-silentSince>=35)onsetFlag=true;}
+  if(rms<th){const a=1-Math.pow(.97,fr);floorRms=Math.max(.00003,floorRms*(1-a)+rms*a);if(!silent)silentSince=now;silent++;if(now-silentSince>=35)onsetFlag=true;}
   else{floorRms=Math.min(floorRms*Math.pow(1.0008,fr),.02);
        if(!useOnset()&&rmsSlow>0&&rms>rmsSlow*1.5&&now-lastHitTime>140){onsetFlag=true;lastOnsetBeat=curBeat();lastOnsetT=now;}
        if(silent&&now-silentSince>=35){lastOnsetBeat=curBeat();lastOnsetT=now;}silent=0;}
@@ -909,9 +909,9 @@ let playLvl=0,lvlT=0;
 let lvlHist=[];
 function learnLvl(p){if(!p)return;lvlHist.push(p);if(lvlHist.length>9)lvlHist.shift();const s=[...lvlHist].sort((a,b)=>a-b);playLvl=lvlHist.length>=3?s[s.length>>1]:Math.min(...lvlHist)*.7;}
 // … und wenn länger nichts erkannt wurde, sinkt sie wieder (sonst hängt die App nach lauten Anschlägen fest)
-function decayLvl(now){const dt=lvlT?Math.min(.2,(now-lvlT)/1000):0;lvlT=now;if(playLvl&&now-lastHitTime>2500){playLvl*=Math.pow(.7,dt);if(playLvl<.006){playLvl=0;lvlHist=[];}}}
-function baseGate(){return Math.max(.004*(+$('#sens').value/15),floorRms*4);}
-function gate(){let g=baseGate();if(playLvl)g=Math.max(g,playLvl*.2);return g;}
+function decayLvl(now){const dt=lvlT?Math.min(.2,(now-lvlT)/1000):0;lvlT=now;if(playLvl&&now-lastHitTime>2500){playLvl*=Math.pow(.7,dt);if(playLvl<.002){playLvl=0;lvlHist=[];}}}
+function baseGate(){const k=+$('#sens').value/15;return Math.max(.0011*k*k,floorRms*6*k);}
+function gate(){let g=baseGate();if(playLvl)g=Math.max(g,playLvl*.14);return g;}
 // Tonhaltigkeit: Anteil der neuen Energie, der auf die Obertöne eines Tons fällt (Gitarrenton hoch, Klacken/Rauschen niedrig)
 function harmShare(D,m){const f=fOf(m);let h=0,t=0;const used=new Uint8Array(nb);
   for(let k=1;k<=10;k++){const fh=k*f*Math.sqrt(1+.00008*k*k);if(fh>5000)break;const lo=Math.max(1,Math.floor(fh*.983/binHz)),hi=Math.min(nb-1,Math.ceil(fh*1.017/binHz));for(let i=lo;i<=hi;i++)if(!used[i]){used[i]=1;h+=D[i];}}
@@ -944,7 +944,7 @@ function specStep(now){
   if(on){lastOn=now;lastOnsetT=now;lastOnsetBeat=curBeat();onsetFlag=true;
     pend={t:now-micLat,beat:curBeat()-micLat/1000*bpm/60,pre:(ago(80,now)||sring[0]).m,n:0,t0:now,acc:new Float32Array(nb),peak:rms};}
   // Stufe 2: leiser Anschlag ohne deutlichen Gesamt-Zuwachs – der ERWARTETE Ton steigt aber klar an
-  if(!warm&&!pend&&noiseN>20&&exp.length&&ago(130,now)&&now-lastOn>250&&now-lastExpOn>250&&playLvl>0&&rms>=Math.max(gate(),playLvl*.35)&&stableMidi!==null){
+  if(!warm&&!pend&&noiseN>20&&exp.length&&ago(130,now)&&now-lastOn>250&&now-lastExpOn>250&&playLvl>0&&rms>=Math.max(gate(),playLvl*.2)&&stableMidi!==null){
     const old=ago(130,now).m;
     for(const t of exp){
       if(lastHitPc===pc(t.m)&&now-lastHitTime<450)continue;
@@ -973,8 +973,8 @@ function finP(P,exp){
       const weak=harmShare(P.acc,win[0].m)<.3;
       if(weak&&!(playLvl>0&&P.peak>=.3*playLvl))return;           // Klacken, Rauschen, Murmeln
       // erwartete Töne: eigene Prüfung, aber nur wenn sie zu den stärksten neuen Tönen gehören und ihr Grundton/1. Oberton da ist
-      const ex=[];for(const t of exp){const v=tmpl(P.acc,t.m,t.s),f=fOf(t.m),lo=Math.max(pk(P.acc,f),pk(P.acc,2*f));const sub=[12,19,24,28].includes(win[0].m-t.m);   // lautester Ton ist ein Oberton des erwarteten → dessen Grundton muss selbst deutlich da sein
-        if(v>=(weak?.6:.8)*mx&&harmShare(P.acc,t.m)>=(weak?.15:.3)&&lo>0&&(!sub||lo>=.3*pk(P.acc,fOf(win[0].m)))){ex.push(t.m);continue;}
+      const ex=[];for(const t of exp){const v=tmpl(P.acc,t.m,t.s),f=fOf(t.m),lo=Math.max(pk(P.acc,f),pk(P.acc,2*f));const sd=win[0].m-t.m,sub=[12,19,24,28].includes(sd),subT=sd===12?.3:.06;   // lautester Ton ist ein Oberton des erwarteten → dessen Grundton muss selbst deutlich da sein
+        if(v>=(weak?.6:.8)*mx&&harmShare(P.acc,t.m)>=(weak?.15:.3)&&lo>0&&(!sub||lo>=subT*pk(P.acc,fOf(win[0].m)))){ex.push(t.m);continue;}
         // tiefer Ton, dessen Oberton (Oktave/Quinte/2 Oktaven darüber) am lautesten klingt: zählt nur, wenn sein Grundton/1. Oberton
         // mindestens so stark neu ansteigt wie der Grundton des lauten Obertons selbst (ein echter höherer Ton hat dort nichts)
         const d=win[0].m-t.m;if(!weak&&[12,19,24].includes(d)&&harmShare(P.acc,t.m)>=.15&&lo>=pk(P.acc,fOf(win[0].m))){ex.push(t.m);continue;}
@@ -1066,7 +1066,7 @@ function tick(){
           // Ton ausgelassen? Erst nach zwei klaren Anschlägen auf die Folgetöne nachziehen
           else if(aheadT&&onsetMatches(r,events[idx+2])){ev.state='miss';misses++;idx++;lastUsedOn=r.t;hitCurrent(false);hitCurrent(false);aheadT=0;done=true;}
           else if(onsetMatches(r,events[idx+1])){aheadT=r.t;}
-          else if(r.top!==null&&!ev.wrong&&!ev.tech&&!related(r.top,ev.midi)&&pc(r.top)!==pc(ev.midi)){ev.wrong=1;flash('bad');}}
+          else if(r.top!==null&&!ev.wrong&&!ev.tech&&!related(r.top,ev.midi)&&pc(r.top)!==pc(ev.midi)&&(!playLvl||(r.peak||0)>=.35*playLvl)){ev.wrong=1;flash('bad');}}
         const ringing=recent.some(m=>pc(m)===pc(ev.midi));
         if(!done&&ev.tech&&matches(ev)&&!ringing&&rms>=gate()*.5&&now-lastHitTime<900){lastUsedOn=lastOn;hitCurrent(false);done=true;}
       }
