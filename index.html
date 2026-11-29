@@ -1065,7 +1065,7 @@ function tick(){
             if(ah&&ah<r.t&&events[idx])hitCurrent(false);done=true;}
           // Ton ausgelassen? Erst nach zwei klaren Anschlägen auf die Folgetöne nachziehen
           else if(aheadT&&onsetMatches(r,events[idx+2])){ev.state='miss';misses++;idx++;lastUsedOn=r.t;hitCurrent(false);hitCurrent(false);aheadT=0;done=true;}
-          else if(onsetMatches(r,events[idx+1])){aheadT=r.t;}
+          else if(onsetMatches(r,events[idx+1])&&!(lastHitPc!==null&&pc(events[idx+1].midi)===lastHitPc)&&!recent.slice(0,2).some(m=>pc(m)===pc(events[idx+1].midi))){aheadT=r.t;}
           else if(r.top!==null&&!ev.wrong&&!ev.tech&&!related(r.top,ev.midi)&&pc(r.top)!==pc(ev.midi)&&(!playLvl||(r.peak||0)>=.35*playLvl)){ev.wrong=1;flash('bad');}}
         const ringing=recent.some(m=>pc(m)===pc(ev.midi));
         if(!done&&ev.tech&&matches(ev)&&!ringing&&rms>=gate()*.5&&now-lastHitTime<900){lastUsedOn=lastOn;hitCurrent(false);done=true;}
