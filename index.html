@@ -391,11 +391,42 @@ E|-----------------------------|</textarea>
     <div class="card" style="font-size:13px;color:var(--mute);line-height:1.5">
       <b style="color:var(--text)">Als App aufs iPhone:</b> Seite in Safari öffnen → Teilen-Symbol → „Zum Home-Bildschirm“. Dann startet der Trainer im Vollbild wie eine App.
     </div>
+    <div class="sec">Testaufnahme für Claude</div>
+    <div class="card" style="font-size:14px;line-height:1.5">
+      <div style="color:var(--mute);font-size:13px;margin-bottom:8px">Nimmt ca. 1 Minute auf, wie das Mikrofon deine Gitarre hört. Die App sagt dir dabei Ton für Ton, was du spielen sollst. Die Datei speicherst du danach in Google Drive, damit Claude die Erkennung an deinem echten Klang verbessern kann.</div>
+      <button class="btn pri" id="recOpen" style="width:100%">🎙 Testaufnahme starten</button>
+    </div>
     <button class="btn danger" id="resetProf" style="width:100%;margin-top:6px">Fortschritt zurücksetzen</button>
   </div></section>
 </main>
 
 <div class="ov" id="ov"><div class="ovHead"><b id="ovTitle">Übersicht</b><span>Takt antippen = dorthin springen</span><button class="chip pri" id="ovClose">✕ Zurück</button></div><div id="ovRows"></div></div>
+<div class="modal" id="recM"><div class="mbox" style="max-height:92vh">
+  <h3>Testaufnahme</h3>
+  <div id="recSetup">
+    <div style="font-size:13px;color:var(--mute);margin-bottom:8px">Gitarre vorher stimmen. Bitte drei Aufnahmen, jeweils mit demselben Ablauf:</div>
+    <label class="set"><div><b>A</b> · Handy auf dem Notenständer<small>So wie du sonst übst</small></div><input type="radio" name="recTake" value="A" checked></label>
+    <label class="set"><div><b>B</b> · Handy nah an der Gitarre<small>Ca. 15–20 cm vor dem Schallloch, unteres Ende (Mikrofon) zur Gitarre</small></div><input type="radio" name="recTake" value="B"></label>
+    <label class="set"><div><b>C</b> · Notenständer, iPhone-Filter an<small>Wie A, aber mit den Sprachfiltern des iPhones – zum Vergleich</small></div><input type="radio" name="recTake" value="C"></label>
+    <div style="font-size:13px;color:var(--mute);margin:8px 0">Beim Start: 4 Sekunden ganz still sein. Dann einfach den großen Anweisungen folgen. Normal spielen, nichts abdämpfen außer wenn es dort steht.</div>
+    <button class="btn pri" id="recGo" style="width:100%">Aufnahme starten</button>
+  </div>
+  <div id="recRun" style="display:none;text-align:center">
+    <div id="recStep" style="font-size:13px;color:var(--mute)"></div>
+    <div id="recCue" style="font-size:30px;font-weight:800;margin:14px 0 6px;line-height:1.2"></div>
+    <div id="recHint" style="font-size:14px;color:var(--mute);min-height:20px"></div>
+    <div style="height:10px;background:var(--card);border-radius:6px;margin:16px 0 6px;overflow:hidden"><div id="recLvl" style="height:100%;width:0;background:var(--amber)"></div></div>
+    <div style="height:4px;background:var(--card);border-radius:3px;overflow:hidden"><div id="recProg" style="height:100%;width:0;background:var(--mute)"></div></div>
+    <button class="btn" id="recStop" style="width:100%;margin-top:14px">Abbrechen</button>
+  </div>
+  <div id="recDone" style="display:none">
+    <div id="recInfo" style="font-size:14px;line-height:1.5;margin-bottom:10px"></div>
+    <button class="btn pri" id="recShare" style="width:100%">In Google Drive sichern …</button>
+    <div style="font-size:13px;color:var(--mute);margin:8px 0">Im Teilen-Menü „In Dateien sichern“ → Google Drive wählen (oder direkt die Drive-App). Am besten in einen Ordner „Gitarrentrainer Aufnahmen“.</div>
+    <button class="btn" id="recAgain" style="width:100%">Nächste Aufnahme</button>
+  </div>
+  <button class="btn" id="recClose" style="width:100%;margin-top:6px">Schließen</button>
+</div></div>
 <div class="modal" id="modal"><div class="mbox"><h3 id="mTitle"></h3><div class="pos" id="mSub" style="margin-bottom:10px"></div><div id="mBody"></div><button class="btn" id="mClose" style="width:100%;margin-top:6px">Abbrechen</button></div></div>
 
 <nav id="nav">
@@ -1809,6 +1840,112 @@ let autoMic=false;
 ['touchend','click'].forEach(ev=>document.addEventListener(ev,e=>{try{ensureAC();if(!autoMic){autoMic=true;if(!micOn&&store.get('gt-mic',0)&&!(e.target.closest&&e.target.closest('#micBtn')))toggleMic();}if(!unlocked){unlocked=true;const b=ac.createBuffer(1,1,22050),s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);s.start();}}catch(e){}},{passive:true}));
 
 newCoachRound();updGoal();
+
+// ---------- Testaufnahme (Rohsignal fürs Verbessern der Erkennung) ----------
+(function(){
+  // Ablauf mit festen Zeiten: so lässt sich später jede Stelle der Aufnahme dem gespielten Ton zuordnen
+  const SEQ=[];let t=0;
+  const add=(dur,cue,hint,midi,kind)=>{SEQ.push({t0:+t.toFixed(2),t1:+(t+dur).toFixed(2),cue,hint:hint||'',midi:midi==null?null:midi,kind:kind||'note'});t+=dur;};
+  add(4,'Ganz still','Nicht spielen – die App misst den Raum',null,'silence');
+  [['tiefe E-Saite',40],['A-Saite',45],['D-Saite',50],['G-Saite',55],['H-Saite',59],['hohe e-Saite',64]].forEach(([n,m])=>add(3,n+' leer','Einmal anschlagen und klingen lassen',m));
+  [[1,41],[3,43],[5,45],[7,47]].forEach(([b,m])=>add(2.2,'tiefe E · Bund '+b,'Einmal anschlagen',m));
+  [[2,47],[3,48],[5,50]].forEach(([b,m])=>add(2.2,'A-Saite · Bund '+b,'Einmal anschlagen',m));
+  add(1.5,'Abdämpfen','Alle Saiten mit der Hand stoppen',null,'silence');
+  [['G-Saite · Bund 2',57],['H-Saite · Bund 1',60],['hohe e · Bund 3',67]].forEach(([n,m])=>add(2.6,n,'LEISE anschlagen',m,'soft'));
+  add(1.5,'Abdämpfen','',null,'silence');
+  add(9,'E-Moll-Pentatonik','Aufwärts und wieder runter, zügig wie beim Üben',null,'free');
+  add(3,'Ganz still','Gleich fertig',null,'silence');
+  const TOTAL=t;
+
+  let rec=null; // {ac,stream,sp,chunks,start,raf,take,settings,wasOn}
+  let lastFile=null;
+  const show3=w=>{['recSetup','recRun','recDone'].forEach(id=>$('#'+id).style.display=id===w?'block':'none');};
+  function openRec(){show3('recSetup');$('#recM').classList.add('on');}
+  async function stopAll(){
+    if(!rec)return;const r=rec;rec=null;cancelAnimationFrame(r.raf);
+    try{r.sp.disconnect();r.src.disconnect();}catch(e){}
+    try{r.stream.getTracks().forEach(x=>x.stop());}catch(e){}
+    try{await r.ac.close();}catch(e){}
+    if(r.wasOn){try{await toggleMic();}catch(e){}}
+    return r;}
+  function wav(chunks,sr,meta){
+    let n=0;chunks.forEach(c=>n+=c.length);
+    const info=new TextEncoder().encode(JSON.stringify(meta));const il=info.length+1+((info.length+1)%2);
+    const listLen=4+8+il, dataLen=n*2, total=44+dataLen+8+listLen;
+    const b=new ArrayBuffer(total),v=new DataView(b);let o=0;
+    const str=x=>{for(let i=0;i<x.length;i++)v.setUint8(o++,x.charCodeAt(i));};
+    str('RIFF');v.setUint32(o,total-8,true);o+=4;str('WAVE');
+    str('fmt ');v.setUint32(o,16,true);o+=4;v.setUint16(o,1,true);o+=2;v.setUint16(o,1,true);o+=2;
+    v.setUint32(o,sr,true);o+=4;v.setUint32(o,sr*2,true);o+=4;v.setUint16(o,2,true);o+=2;v.setUint16(o,16,true);o+=2;
+    str('data');v.setUint32(o,dataLen,true);o+=4;
+    chunks.forEach(c=>{for(let i=0;i<c.length;i++){const x=Math.max(-1,Math.min(1,c[i]));v.setInt16(o,x<0?x*32768:x*32767,true);o+=2;}});
+    str('LIST');v.setUint32(o,listLen,true);o+=4;str('INFO');str('ICMT');v.setUint32(o,il,true);o+=4;
+    new Uint8Array(b,o,info.length).set(info);
+    return new Blob([b],{type:'audio/wav'});}
+  async function go(){
+    const take=(document.querySelector('input[name=recTake]:checked')||{}).value||'A';
+    const AC=window.AudioContext||window.webkitAudioContext;
+    const ac2=new AC();try{ac2.resume();}catch(e){}   // direkt im Antippen anlegen (iOS)
+    const wasOn=micOn;
+    if(micOn){try{stream&&stream.getTracks().forEach(x=>x.stop());}catch(e){}micOn=false;updMic();}
+    let st;
+    try{
+      try{if(navigator.audioSession)navigator.audioSession.type='play-and-record';}catch(e){}
+      const c=take==='C'?{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1};
+      const pref=store.get('gt-micpref','auto');if(pref!=='auto'&&pref!=='bt')c.deviceId=pref;
+      st=await navigator.mediaDevices.getUserMedia({audio:c});
+    }catch(e){try{ac2.close();}catch(_){}
+      $('#recInfo').innerHTML='<b>Kein Mikrofonzugriff.</b> Bitte den Trainer in Safari bzw. als Home-Bildschirm-App öffnen und das Mikrofon erlauben.';show3('recDone');$('#recShare').style.display='none';return;}
+    const tr=st.getAudioTracks()[0];let settings={};try{settings=tr.getSettings();}catch(e){}
+    const src2=ac2.createMediaStreamSource(st),sp=ac2.createScriptProcessor(4096,1,1),mute=ac2.createGain();mute.gain.value=0;
+    const chunks=[];let peak=0,started=false;
+    sp.onaudioprocess=e=>{if(!rec||!started)return;const d=e.inputBuffer.getChannelData(0);chunks.push(new Float32Array(d));
+      let m=0;for(let i=0;i<d.length;i+=4){const a=Math.abs(d[i]);if(a>m)m=a;}peak=Math.max(m,peak*.85);};
+    src2.connect(sp);sp.connect(mute).connect(ac2.destination);
+    rec={ac:ac2,stream:st,src:src2,sp,chunks,take,settings,wasOn,raf:0,start:0};
+    show3('recRun');
+    // 1 s Vorlauf, damit iOS das Mikro „aufgeweckt“ hat
+    $('#recCue').textContent='Gleich geht’s los …';$('#recHint').textContent='';$('#recStep').textContent='Aufnahme '+take;
+    await new Promise(r=>setTimeout(r,1000));if(!rec)return;
+    started=true;rec.start=performance.now();
+    let lastI=-1;
+    const loop=()=>{if(!rec)return;const el=(performance.now()-rec.start)/1000;
+      $('#recLvl').style.width=Math.min(100,peak*140)+'%';$('#recProg').style.width=Math.min(100,el/TOTAL*100)+'%';
+      const i=SEQ.findIndex(x=>el>=x.t0&&el<x.t1);
+      if(i!==lastI&&i>=0){lastI=i;const x=SEQ[i];$('#recCue').textContent=x.cue;$('#recHint').textContent=x.hint;$('#recStep').textContent='Aufnahme '+take+' · Schritt '+(i+1)+' von '+SEQ.length;}
+      if(el>=TOTAL){finishRec();return;}
+      rec.raf=requestAnimationFrame(loop);};
+    rec.raf=requestAnimationFrame(loop);}
+  async function finishRec(){
+    const r=await stopAll();if(!r)return;
+    const sr=r.ac.sampleRate,now=new Date(),pad=n=>String(n).padStart(2,'0');
+    const stamp=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate())+'_'+pad(now.getHours())+pad(now.getMinutes());
+    const names={A:'notenstaender',B:'nah',C:'notenstaender-filter'};
+    const meta={app:'gitarrentrainer',v:1,take:r.take,place:names[r.take],date:now.toISOString(),sampleRate:sr,
+      trackSettings:r.settings,micLabel:(r.stream.getAudioTracks()[0]||{}).label||'',ua:navigator.userAgent,
+      a4:(typeof cal!=='undefined'&&cal.a4)||440,sens:+($('#sens')||{}).value||null,startLatencyNote:'t=0 ist Beginn von „Ganz still“',seq:SEQ};
+    const blob=wav(r.chunks,sr,meta);
+    lastFile=new File([blob],'gt-aufnahme-'+r.take+'-'+names[r.take]+'_'+stamp+'.wav',{type:'audio/wav'});
+    let pk=0;r.chunks.forEach(c=>{for(let i=0;i<c.length;i+=8){const a=Math.abs(c[i]);if(a>pk)pk=a;}});
+    const filt=r.settings&&r.settings.echoCancellation===true||r.settings.noiseSuppression===true||r.settings.autoGainControl===true;
+    const next={A:'B',B:'C',C:null}[r.take];
+    $('#recInfo').innerHTML='<b>Aufnahme '+r.take+' fertig</b> ('+Math.round(blob.size/1024)+' KB, '+Math.round(sr/1000)+' kHz).'+
+      (pk<0.02?'<br><span style="color:var(--red)">Sehr leise – war das Mikro frei und die Gitarre zu hören?</span>':'')+
+      (r.take!=='C'&&filt?'<br><span style="color:var(--mute)">Hinweis: iOS hat die Filter trotzdem eingeschaltet gemeldet.</span>':'')+
+      (next?'<br>Danach bitte Aufnahme <b>'+next+'</b>.':'<br>Das war die letzte. Danke!');
+    $('#recShare').style.display='';show3('recDone');
+    if(next){const n=document.querySelector('input[name=recTake][value='+next+']');if(n)n.checked=true;}}
+  async function share(){
+    if(!lastFile)return;
+    try{if(navigator.canShare&&navigator.canShare({files:[lastFile]})){await navigator.share({files:[lastFile],title:lastFile.name});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+    const a=document.createElement('a');a.href=URL.createObjectURL(lastFile);a.download=lastFile.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);}
+  $('#recOpen').onclick=openRec;
+  $('#recGo').onclick=go;
+  $('#recStop').onclick=async()=>{await stopAll();show3('recSetup');};
+  $('#recShare').onclick=share;
+  $('#recAgain').onclick=()=>show3('recSetup');
+  $('#recClose').onclick=async()=>{await stopAll();$('#recM').classList.remove('on');};
+})();
 requestAnimationFrame(tick);
 })();
 </script>
