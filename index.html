@@ -981,7 +981,7 @@ function finP(P,exp){
         // dieselbe Saite nochmal angeschlagen, während sie noch klingt (z. B. Melodie auf leeren Saiten): der Ton steigt nur wenig an.
         // Zählt bei einem kräftigen, klaren Anschlag, wenn der erwartete Ton eben noch klang und deutlich mit ansteigt
         if(recent.some(m=>pc(m)===pc(t.m))&&playLvl>0&&P.peak>=.5*playLvl&&v>=.5*mx&&harmShare(P.acc,t.m)>=.15&&lo>=.3*pk(P.acc,fOf(win[0].m))&&![12,19,24,28].includes(t.m-win[0].m))ex.push(t.m);}
-      const r={t:P.t,beat:P.beat,notes:weak?[]:win.map(x=>x.m),exp:ex,top:weak?null:win[0].m,peak:P.peak,weak};
+      const r={t:P.t,beat:P.beat,notes:weak?[]:win.map(x=>x.m),exp:ex,top:weak?null:win[0].m,peak:P.peak,weak,h1:(()=>{const f=fOf(win[0].m);let mx=0;for(let h=1;h<=6;h++)mx=Math.max(mx,pk(P.acc,h*f*Math.sqrt(1+.00008*h*h)));return mx>0?pk(P.acc,f)/mx:0;})()};
       onQ.push(r);onLog.push(r);if(onLog.length>12)onLog.shift();}
 // Passt ein Anschlag zum Zielton (oder einem Ton des Akkords)?
 function onsetMatches(r,ev){if(!ev)return false;const tg=[ev,...(ev.alts||[])],oct=$('#octTol').checked;
@@ -1028,8 +1028,21 @@ function start(){
   else{paused=false;if(ytActive())try{yt.playVideo();}catch(e){}const d=performance.now()-pauseAt;if(mode==='tempo')t0+=d;curStart+=d;$('#startBtn').textContent='⏸ Pause';updHud();}}
 function flash(k){const st=$('#stage');st.classList.add(k);clearTimeout(flash['t'+k]);flash['t'+k]=setTimeout(()=>st.classList.remove(k),220);}
 // Nachklingende Saiten, Obertöne (Oktave, Quinte darüber) und Anschlaggeräusche sind kein Fehlgriff
-let wrongCand=null,recent=[],lastUsedOn=0,stableSince=0,aheadT=0;
+let wrongPend=null,wrongCand=null,recent=[],lastUsedOn=0,stableSince=0,aheadT=0;
 const useOnset=()=>!$('#simpleDet').checked;
+// Ist dieser Anschlag ein echter Fehlgriff? Nur wenn er kräftig ist, nicht vom vorigen Ton nachklingt
+// (auch nicht als dessen Oberton: Oktave, Duodezime, Doppeloktave, große Terz darüber) und nicht nur einen Halbton daneben liegt
+// (Bund-/Saitengeräusch beim Greifen). Mitschwingende leere Saiten (v. a. tiefes E) erzeugen sonst Schein-Töne.
+function clearWrong(r,ev){const m=r.top;
+  if(related(m,ev.midi)||pc(m)===pc(ev.midi))return false;
+  if(ev.alts&&ev.alts.some(a=>related(m,a.midi)||pc(m)===pc(a.midi)))return false;
+  if(playLvl&&(r.peak||0)<.5*playLvl)return false;
+  if(m>=48&&r.h1!=null&&r.h1<.25)return false;   // ab C3 muss der Grundton des falschen Tons selbst klingen
+  if(Math.abs(m-ev.midi)===1&&(!playLvl||(r.peak||0)<playLvl))return false;
+  const ring=recent.slice(0,3);   // eben gespielte Töne (klingen nach)
+  for(const q of ring){const d=m-q;if(pc(m)===pc(q)||[12,19,24,28,31,36].includes(d))return false;}
+  if((r.notes||[]).some(n=>recent.slice(0,2).some(q=>pc(n)===pc(q))))return false;
+  return true;}
 const related=(m,ref)=>m>=ref-1&&(pc(m)===pc(ref)||(m>ref+5&&pc(m)===pc(ref+7)));
 function isWrong(ev){
   const m=stableMidi,now=performance.now();
@@ -1066,7 +1079,8 @@ function tick(){
           // Ton ausgelassen? Erst nach zwei klaren Anschlägen auf die Folgetöne nachziehen
           else if(aheadT&&onsetMatches(r,events[idx+2])){ev.state='miss';misses++;idx++;lastUsedOn=r.t;hitCurrent(false);hitCurrent(false);aheadT=0;done=true;}
           else if(onsetMatches(r,events[idx+1])&&!(lastHitPc!==null&&pc(events[idx+1].midi)===lastHitPc)&&!recent.slice(0,2).some(m=>pc(m)===pc(events[idx+1].midi))){aheadT=r.t;}
-          else if(r.top!==null&&!ev.wrong&&!ev.tech&&!related(r.top,ev.midi)&&pc(r.top)!==pc(ev.midi)&&(!playLvl||(r.peak||0)>=.35*playLvl)){ev.wrong=1;flash('bad');}}
+          else if(r.top!==null&&!ev.wrong&&!ev.tech&&!wrongPend&&clearWrong(r,ev)){wrongPend={i:idx,t:now};}}
+        if(wrongPend){if(wrongPend.i!==idx)wrongPend=null;else if(now-wrongPend.t>400){const e2=events[idx];if(e2&&!e2.wrong){e2.wrong=1;flash('bad');}wrongPend=null;}}
         const ringing=recent.some(m=>pc(m)===pc(ev.midi));
         if(!done&&ev.tech&&matches(ev)&&!ringing&&rms>=gate()*.5&&now-lastHitTime<900){lastUsedOn=lastOn;hitCurrent(false);done=true;}
       }
