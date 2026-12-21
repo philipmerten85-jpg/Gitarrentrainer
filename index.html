@@ -42,7 +42,12 @@ main{flex:1;min-height:0;position:relative}
 /* Start-Leiste bleibt immer sichtbar, auch wenn Safari-Leisten Platz wegnehmen */
 #vPlay>.ctl{position:sticky;bottom:0;z-index:5;background:linear-gradient(180deg,rgba(15,13,12,0),var(--bg) 22%);margin-top:auto}
 #vPlay>.stage{flex:1 0 auto}
+/* nichts zusammenquetschen: lieber scrollen, die Start-Leiste bleibt unten fest */
+#vPlay>*{flex-shrink:0}
+#vPlay{padding-bottom:4px;scroll-padding-bottom:90px}
 .songCtl #ytRow{display:none}body.opts .songCtl #ytRow{display:flex}
+@media (max-height:700px){#vPlay>.stage{min-height:128px}#vPlay>#fret{height:80px;margin-top:4px}}
+@media (max-width:380px){#demoBtn .lbl{display:none}}
 @media (max-height:760px){#fret{height:80px;margin-top:4px}.practRow{padding-top:6px}.songCtl{padding-top:6px;gap:4px}.ctl{padding:8px 14px}}
 
 /* HUD */
@@ -81,7 +86,9 @@ main{flex:1;min-height:0;position:relative}
 .chip.pri{background:var(--amber);border-color:var(--amber);color:#1b140c;font-weight:700}
 
 #fret{display:block;width:calc(100% - 20px);height:96px;margin:8px 10px 0}
-.practRow{display:none;gap:8px;align-items:center;padding:8px 14px 0;overflow-x:auto;scrollbar-width:none}
+.practRow{display:none;gap:8px;align-items:center;padding:8px 14px 0;flex-wrap:wrap}
+.practRow .seg{flex:1 1 215px}.practRow .seg button{flex:1;padding:7px 6px}
+.practRow>.chip{flex:0 0 auto;text-align:center}
 .practRow.on{display:flex}.practRow::-webkit-scrollbar{display:none}
 .practRow .seg button{padding:7px 10px;font-size:13px;white-space:nowrap}
 .practRow .chip{padding:7px 11px;font-size:13px;white-space:nowrap;flex-shrink:0}
@@ -293,7 +300,7 @@ nav button.on{color:var(--amber)}
     </div>
     <div class="practRow" id="practRow">
       <div class="seg" id="practSeg"><button data-p="all" class="on">🎸 Alles</button><button data-p="rhy">🥁 Rhythmus</button><button data-p="chords">✋ Akkorde</button></div>
-      <button class="chip" id="demoBtn">▶ Vormachen</button>
+      <button class="chip" id="demoBtn" aria-label="Vormachen">▶<span class="lbl"> Vormachen</span></button>
       <button class="chip" id="learnBtn">🎓 Lernen</button>
       <button class="chip" id="optBtn" title="Weitere Optionen">⚙</button>
     </div>
@@ -1102,7 +1109,7 @@ function harmShare(D,m){const f=fOf(m);let h=0,t=0;const used=new Uint8Array(nb)
   for(let i=lowBin;i<nb;i++)t+=D[i];return t>0?h/t:0;}
 // Welche Töne werden gerade erwartet? (Warten: aktueller + nächster Ton; Tempo: Töne im Zeitfenster)
 function expTargets(){const out=[];if(!running||paused)return out;
-  const add=e=>{if(!e)return;out.push({m:e.midi,s:e.s});if(e.alts)e.alts.forEach(a=>out.push({m:a.midi,s:a.s}));};
+  const add=e=>{if(!e)return;const ch=!!(e.alts&&e.alts.length>=2);out.push({m:e.midi,s:e.s,ch});if(e.alts)e.alts.forEach(a=>out.push({m:a.midi,s:a.s,ch}));};
   if(mode==='wait'){add(events[idx]);add(events[idx+1]);}
   else{const b=curBeat();for(const e of events){if(e.state!=='pending')continue;if(e.beat>b+.8)break;if(e.beat>=b-.6)add(e);}}
   return out;}
@@ -1155,7 +1162,9 @@ function finP(P,exp){
       if(!win.length)return;
       // Tonhaltigkeit: klarer Ton ≥ 30 %; darunter „unsicher“ – zählt nur, wenn er so laut ist wie deine echten Anschläge
       const weak=harmShare(P.acc,win[0].m)<.3;
-      if(weak&&!(playLvl>0&&P.peak>=.3*playLvl))return;           // Klacken, Rauschen, Murmeln
+      // bei einem Akkord verteilt sich die Energie auf viele Töne – dann ist kein Einzelton „klar“; die Akkordprüfung entscheidet selbst
+      const chordExp=exp.some(t=>t.ch);
+      if(weak&&!(playLvl>0&&P.peak>=.3*playLvl)&&!chordExp)return;           // Klacken, Rauschen, Murmeln
       // erwartete Töne: eigene Prüfung, aber nur wenn sie zu den stärksten neuen Tönen gehören und ihr Grundton/1. Oberton da ist
       const ex=[];for(const t of exp){const v=tmpl(P.acc,t.m,t.s),f=fOf(t.m),lo=Math.max(pk(P.acc,f),pk(P.acc,2*f));const sd=win[0].m-t.m,sub=[12,19,24,28].includes(sd),subT=sd===12?.3:.06;   // lautester Ton ist ein Oberton des erwarteten → dessen Grundton muss selbst deutlich da sein
         if(v>=(weak?.6:.8)*mx&&harmShare(P.acc,t.m)>=(weak?.15:.3)&&lo>0&&(!sub||lo>=subT*pk(P.acc,fOf(win[0].m)))){ex.push(t.m);continue;}
@@ -1165,8 +1174,32 @@ function finP(P,exp){
         // dieselbe Saite nochmal angeschlagen, während sie noch klingt (z. B. Melodie auf leeren Saiten): der Ton steigt nur wenig an.
         // Zählt bei einem kräftigen, klaren Anschlag, wenn der erwartete Ton eben noch klang und deutlich mit ansteigt
         if(recent.some(m=>pc(m)===pc(t.m))&&playLvl>0&&P.peak>=.5*playLvl&&v>=.5*mx&&harmShare(P.acc,t.m)>=.15&&lo>=.3*pk(P.acc,fOf(win[0].m))&&![12,19,24,28].includes(t.m-win[0].m))ex.push(t.m);}
-      const r={t:P.t,beat:P.beat,notes:weak?[]:win.map(x=>x.m),exp:ex,top:weak?null:win[0].m,peak:P.peak,weak,h1:(()=>{const f=fOf(win[0].m);let mx=0;for(let h=1;h<=6;h++)mx=Math.max(mx,pk(P.acc,h*f*Math.sqrt(1+.00008*h*h)));return mx>0?pk(P.acc,f)/mx:0;})()};
+      const r={t:P.t,beat:P.beat,notes:weak?[]:win.map(x=>x.m),exp:ex,top:weak?null:win[0].m,peak:P.peak,weak,acc:P.acc,h1:(()=>{const f=fOf(win[0].m);let mx=0;for(let h=1;h<=6;h++)mx=Math.max(mx,pk(P.acc,h*f*Math.sqrt(1+.00008*h*h)));return mx>0?pk(P.acc,f)/mx:0;})()};
       onQ.push(r);onLog.push(r);if(onLog.length>12)onLog.shift();}
+// Akkord: Der Anschlag muss zum GANZEN Griff passen – nicht bloß einen gemeinsamen Ton haben.
+// 1) fast alle Tonklassen des Akkords sind neu angeschlagen, 2) kein kräftiger fremder Ton (z. B. leere Saiten beim Umgreifen),
+// 3) beim Wechsel muss mindestens ein Ton dabei sein, den der vorige Akkord NICHT hat (sonst war es der alte Akkord nochmal).
+const HARM=[12,19,24,28,31,36];
+function chordMatch(r,ev,prev){if(!ev||!r.acc)return false;
+  const tg=[ev,...ev.alts],pcs=new Set(tg.map(t=>pc(t.midi))),oct=$('#octTol').checked;
+  const {sc,mx}=noteScores(r.acc);if(!(mx>0))return false;
+  const S=m=>{const x=sc[m-38];return x?x.s/mx:0;};
+  // Oktave egal nur für die tiefsten Saiten (dünnes Handy-Mikro); sonst würden Obertöne anderer Akkorde als Akkordton durchgehen
+  const low2=tg.map(t=>t.midi).sort((a,b)=>a-b).slice(0,2);
+  const has=new Set(),lvl={};for(const t of tg){const v=Math.max(S(t.midi),oct&&low2.includes(t.midi)?S(t.midi+12):0);lvl[t.midi]=v;if(v>=.25)has.add(pc(t.midi));}
+  const need=pcs.size>=3?pcs.size-1:pcs.size;if(has.size<need)return false;
+  // fremde Töne: kräftig, nicht im Akkord und kein Oberton eines klingenden Akkordtons
+  let foreign=0,top=null,tv=0;for(const x of sc){if(x.s>tv){tv=x.s;top=x.m;}}
+  // erklärt: Oberton eines klingenden Akkordtons – oder „Unterton“, dessen Obertöne genau auf Akkordtöne fallen (Rechen-Artefakt)
+  const isF=m=>!pcs.has(pc(m))&&!tg.some(t=>lvl[t.midi]>=.2&&(HARM.includes(m-t.midi)||[12,19,24,28,31].includes(t.midi-m)));
+  // nur eigenständige Töne zählen (lokales Maximum): Nachbar-Halbtöne eines Akkordtons sind bloß Frequenz-Überlauf
+  const own=i=>sc[i].s>(sc[i-1]?sc[i-1].s:0)&&sc[i].s>(sc[i+1]?sc[i+1].s:0);
+  for(let i=0;i<sc.length;i++)if(sc[i].s>=.55*mx&&own(i)&&isF(sc[i].m))foreign++;
+  if(top!==null&&isF(top))return false;if(foreign>=2)return false;
+  if(prev&&prev.alts){const pp=new Set([prev,...prev.alts].map(t=>pc(t.midi)));const dist=[...pcs].filter(c=>!pp.has(c));
+    if(dist.length&&!dist.some(c=>has.has(c)))return false;}
+  return true;}
+const evMatch=(r,ev,prev)=>ev&&ev.alts&&ev.alts.length>=2?chordMatch(r,ev,prev):onsetMatches(r,ev);
 // Passt ein Anschlag zum Zielton (oder einem Ton des Akkords)?
 function onsetMatches(r,ev){if(!ev)return false;const tg=[ev,...(ev.alts||[])],oct=$('#octTol').checked;
   const eq=m=>tg.some(t=>oct?pc(m)===pc(t.midi):Math.abs(m-t.midi)===0||Math.abs(m-t.midi)===12);
@@ -1259,9 +1292,12 @@ function tick(){
         while(onQ.length&&!done){const r=onQ.shift();if(r.t<=lastUsedOn)continue;
           // gleicher Ton nochmal: nur ein neuer Anschlag mit etwas Abstand zählt (kein Doppel-Auslöser)
           if(lastHitPc===pc(ev.midi)&&r.t-lastUsedOn<280)continue;
-          if(onsetMatches(r,ev)){lastUsedOn=r.t;const ah=aheadT;aheadT=0;learnLvl(r.peak);hitCurrent(false);
+          const isCh=!!(ev.alts&&ev.alts.length>=2);
+          if(isCh&&r.t-lastUsedOn<250)continue;          // ein Strum kann zwei Anschläge auslösen – zählt trotzdem nur einmal
+          if(evMatch(r,ev,events[idx-1])){lastUsedOn=r.t;const ah=aheadT;aheadT=0;learnLvl(r.peak);hitCurrent(false);
             // der Folgeton wurde vorher schon gehört (dieser Ton kam nur verspätet/als Nachklang an) → Folgeton gleich mit gutschreiben
-            if(ah&&ah<r.t&&events[idx])hitCurrent(false);done=true;}
+            if(!isCh&&ah&&ah<r.t&&events[idx]&&!(events[idx].alts&&events[idx].alts.length>=2))hitCurrent(false);done=true;}
+          else if(isCh)continue;                          // bei Akkorden nie vorspringen: falscher oder Zwischen-Anschlag zählt einfach nicht
           // Ton ausgelassen? Erst nach zwei klaren Anschlägen auf die Folgetöne nachziehen
           else if(aheadT&&onsetMatches(r,events[idx+2])){ev.state='miss';misses++;idx++;lastUsedOn=r.t;hitCurrent(false);hitCurrent(false);aheadT=0;done=true;}
           else if(onsetMatches(r,events[idx+1])&&!(lastHitPc!==null&&pc(events[idx+1].midi)===lastHitPc)&&!recent.slice(0,2).some(m=>pc(m)===pc(events[idx+1].midi))){aheadT=r.t;}
@@ -1293,7 +1329,7 @@ function tick(){
         if(!micOn){if(b>ev.beat){ev.state='pass';idx=i+1;updHud();}continue;}
         if(b<=wc){let ok=false;
           if(rhy){const r=rLog.find(r=>!r.used&&Math.abs(r.beat-ev.beat)<=rw);if(r){r.used=true;ok=true;ev.off=Math.round((r.beat-ev.beat)*60000/bpm);noteOff(ev.off);}}
-          else if(useOnset()){const r=onLog.find(r=>!r.used&&r.beat>=wo-.1&&r.beat<=wc&&onsetMatches(r,ev));if(r){r.used=true;ok=true;learnLvl(r.peak);}else if(ev.tech&&matches(ev)&&rms>=gate()*.5)ok=true;}
+          else if(useOnset()){const r=onLog.find(r=>!r.used&&r.beat>=wo-.1&&r.beat<=wc&&evMatch(r,ev,events[i-1]));if(r){r.used=true;ok=true;learnLvl(r.peak);}else if(ev.tech&&matches(ev)&&rms>=gate()*.5)ok=true;}
           else{const pv=events[i-1],fresh=lastOnsetBeat>=wo||!pv||pc(pv.midi)!==pc(ev.midi)||ev.tech;ok=hitOK(ev)&&fresh;}
           if(ok){ev.state='hit';hits++;idx=i+1;flash('good');updHud();}}
         else{ev.state='miss';misses++;idx=i+1;flash('bad');updHud();}
@@ -1356,14 +1392,14 @@ function selfRate(r){
   save();newCoachRound();start();}
 function finish(){
   if(src==='song'&&ytActive())try{yt.pauseVideo();}catch(e){}
-  const sr=src==='song'?recordSongRun():null;
-  if(src==='song'&&$('#songLoop').checked){reset();start();return;}
+  const sr=src==='song'&&!demo?recordSongRun():null;
+  if(src==='song'&&!demo&&$('#songLoop').checked){reset();start();return;}
   finished=true;running=false;keepAwake(false);$('#startBtn').textContent='▶ Weiter';
   const btns=$('#shBtns');btns.innerHTML='';
   const add=(t,fn,pri)=>{const b=document.createElement('button');b.className='chip'+(pri?' pri':'');b.textContent=t;b.onclick=fn;btns.appendChild(b);};
-  if(demo){demo=false;subtitle('');const nx=lpCtx?recordStep(100):null;if(nx){const S=STEPS.find(q=>q.k===nx);add('Weiter: '+S.t+' ›',()=>goStep(lpCtx.sec,lpCtx.key,nx),true);}$('#shRes').textContent='Jetzt du!';$('#shRes').style.color='var(--amber)';
+  if(demo){demo=false;subtitle('');demoRestore();const nx=lpCtx?recordStep(100):null;if(nx){const S=STEPS.find(q=>q.k===nx);add('Weiter: '+S.t+' ›',()=>goStep(lpCtx.sec,lpCtx.key,nx),true);}$('#shRes').textContent='Jetzt du!';$('#shRes').style.color='var(--amber)';
     $('#shMsg').textContent='Spiel es nach – am besten Schritt für Schritt:';$('#shDet').textContent='';
-    add('🥁 Erst Rhythmus',()=>{setPract('rhy');start();},true);if(chordSegs.length||baseEv.some(e=>e.alts&&e.alts.length>=2))add('✋ Akkordwechsel',()=>{setPract('chords');start();});add('🎸 Alles zusammen',()=>{setPract('all');start();});add('▶ Nochmal ansehen',()=>runDemo());
+    add('🥁 Erst Rhythmus',()=>{setPract('rhy');start();},true);if(chordSegs.length||baseEv.some(e=>e.alts&&e.alts.length>=2))add('✋ Akkordwechsel',()=>{setPract('chords');start();});add('🎸 Alles zusammen',()=>{setPract('all');start();});add('▶ Nochmal vormachen',()=>runDemo(demoKind));add('Anders vormachen …',demoMenu);
     $('#sheet').classList.add('on');updHud();return;}
   if(curFree&&curFree.omc&&src==='free'){const ch=Math.max(0,hits-1),secs=omcT?Math.min(60,(performance.now()-omcT)/1000):60;omcT=0;
     const best=store.get('gt-omc',{}),k=curFree.name,pb=best[k]||0;if(ch>pb){best[k]=ch;store.set('gt-omc',best);}
@@ -1435,7 +1471,7 @@ function updHud(){
   const bl=$('#backLib');if(bl)bl.onclick=()=>show(src==='song'?'songs':'lib');
   $('#freeCtl').classList.toggle('on',src==='free');
   $('#songCtl').classList.toggle('on',src==='song');
-  $('#practRow').classList.toggle('on',src!=='coach');$('#learnBtn').style.display=src==='song'?'':'none';
+  $('#practRow').classList.toggle('on',src!=='coach');$('#learnBtn').style.display=$('#optBtn').style.display=src==='song'?'':'none';
   document.querySelectorAll('#practSeg button').forEach(b=>{b.classList.toggle('on',b.dataset.p===pract);if(b.dataset.p==='chords')b.style.display=chordSegs.length||(baseEv||[]).some(e=>e.alts&&e.alts.length>=2)?'':'none';});
   const seg=$('#modeSeg'),slot=src==='song'?$('#songRow'):$('#freeCtl');if(seg.parentNode!==slot)slot.prepend(seg);
   $('#songHint').style.display=running&&!paused?'none':'flex';$('#ytRow').style.display=running&&!paused||!document.body.classList.contains('opts')?'none':'flex';
@@ -2200,7 +2236,7 @@ function applyPract(){
   if(pract==='chords'){const ce=chordEventsOf(chordSegs);events=ce.length?ce:baseEv;}else events=baseEv;
   if(pract==='rhy')events.forEach(e=>{if(!e.dir)e.dir=strumDir(e.beat,chordSegs.grid||2);});
   lastOut=events;rLog=[];offs=[];omcT=0;}
-function setPract(p){demoAbort=true;demo=false;subtitle('');pract=p;events=baseEv;
+function setPract(p){stopDemo();pract=p;events=baseEv;
   if(p==='rhy'&&mode!=='tempo')setMode('tempo');
   if(p==='chords'&&micOn&&mode!=='wait')setMode('wait');
   if(src==='song'&&song){baseBeat=song.bars[songFrom];}
@@ -2328,25 +2364,43 @@ function strumWords(){const ch=baseEv.filter(e=>(e.alts&&e.alts.length>=2)||e.mu
   return {count:cnt.join(' – '),dirs:dirs.join(', '),arrows:inBar.map(e=>e.dir==='u'?'↑':'↓').join(' ')};}
 function partName(){if(src!=='song'||!song)return curFree?curFree.name:'Übung';const s=(song.secs||[]).find(x=>x.from===songFrom&&x.to===songTo);
   return s?s.name:'Takt '+(songFrom+1)+' bis '+(songTo+1);}
-function lessonScript(){
+function lessonScript(){   // kurze Ansage: Akkordfolge + Schlagmuster (Griff-Erklärungen gibt es im Akkord-Lexikon)
   const L=[],nm=partName(),seq=[];chordSegs.forEach(s=>{if(seq[seq.length-1]!==s.disp)seq.push(s.disp);});
   const uniq=[...new Set(seq)];const sp=Math.round(bpm);
-  L.push(nm+'. '+(uniq.length?'Hier brauchst du '+(uniq.length===1?'nur einen Akkord: ':uniq.length+' Akkorde: ')+uniq.map(longName).join(', ').replace(/, ([^,]*)$/,' und $1')+'.':'Dieser Teil besteht aus Einzeltönen – achte auf die Fingerfarben.'));
-  uniq.slice(0,4).forEach(c=>{const w=chordWords(c);if(w)L.push(w);});
+  L.push(nm+'. '+(uniq.length?'Hier brauchst du '+(uniq.length===1?'nur einen Akkord: ':uniq.length+' Akkorde: ')+uniq.map(longName).join(', ').replace(/, ([^,]*)$/,' und $1')+'.':'Dieser Teil besteht aus Einzeltönen.'));
   if(seq.length>1)L.push('Reihenfolge: '+seq.slice(0,8).map(longName).join(', dann ')+(seq.length>8?' und so weiter':'')+'.');
   const tips=[];for(let i=0;i+1<seq.length&&tips.length<2;i++){const t=changeTip(seq[i],seq[i+1]);if(t&&!tips.some(x=>x.includes(seq[i]+' nach '+seq[i+1])))tips.push('Von '+longName(seq[i])+' nach '+longName(seq[i+1])+': '+t);}
-  L.push(...tips);
   const sw=strumWords();if(sw)L.push('Schlagmuster: '+sw.dirs+'. Zähl dazu: '+sw.count+'. Die Hand pendelt immer weiter – auch wenn du nicht anschlägst.');
   L.push('Ich spiele es dir jetzt bei '+sp+' Schlägen pro Minute vor. Erst vier Klicks zum Einzählen.');
   return L;}
-async function runDemo(){
+// Vormachen – wählbar: nur anhören, langsam, nur das Schlagmuster, oder mit kurzer Ansage
+const DEMO_OPTS=[
+  {k:'listen',ic:'🎧',name:'Anhören',sub:'Spielt den Abschnitt im eingestellten Tempo vor'},
+  {k:'slow',ic:'🐢',name:'Langsam anhören',sub:'Mit 60 % Tempo – gut zum Mitverfolgen'},
+  {k:'strum',ic:'🥁',name:'Schlagmuster',sub:'Ein Takt Strumming mit Pfeilen und Zählzeiten, zweimal'},
+  {k:'talk',ic:'🗣',name:'Mit kurzer Ansage',sub:'Sagt Akkordfolge und Schlagmuster an, dann vorspielen'}];
+let demoKind=store.get('gt-demo','listen'),demoSave=null;
+function demoMenu(){const cur=DEMO_OPTS.find(o=>o.k===demoKind);
+  modal('Vormachen','Was soll ich dir vormachen?',DEMO_OPTS.filter(o=>o.k!=='strum'||strumWords()).map(o=>({ic:o.ic,name:o.name+(o===cur?' ✓':''),sub:o.sub,go:()=>runDemo(o.k)})));}
+// nach dem Vormachen wieder den ganzen Abschnitt im alten Tempo
+function demoBtnUpd(on){const b=$('#demoBtn');b.innerHTML=on?'■<span class="lbl"> Stopp</span>':'▶<span class="lbl"> Vormachen</span>';b.classList.toggle('pri',!!on);}
+function demoRestore(){demoBtnUpd(false);if(!demoSave)return;const d=demoSave;demoSave=null;if(d.bpm)setBpm(d.bpm);if(d.events){events=d.events;lastOut=d.events;}}
+function stopDemo(){demoAbort=true;demo=false;try{speechSynthesis.cancel();}catch(e){}subtitle('');demoRestore();}
+async function runDemo(k){k=k||demoKind;demoKind=k;store.set('gt-demo',k);
   if(running&&!paused)start();finished=false;$('#sheet').classList.remove('on');try{ensureAC();}catch(e){}
-  demoAbort=false;const lines=lessonScript();
-  for(const l of lines){if(demoAbort)return;subtitle(l);await speak(l);}
-  if(demoAbort)return;subtitle('');
-  setMode('tempo');reset();demo=true;start();}
-$('#demoBtn').onclick=()=>{if(demo||(!demoAbort&&$('#sub').classList.contains('on'))){demoAbort=true;demo=false;try{speechSynthesis.cancel();}catch(e){}subtitle('');if(running&&!paused)start();return;}runDemo();};
-{const rb=$('#resetBtn'),o=rb.onclick;rb.onclick=()=>{demoAbort=true;demo=false;try{speechSynthesis.cancel();}catch(e){}subtitle('');o();};}
+  demoRestore();demoAbort=false;demoBtnUpd(true);
+  if(k==='talk'){const lines=lessonScript();for(const l of lines){if(demoAbort)return;subtitle(l);await speak(l);}if(demoAbort)return;subtitle('');}
+  setMode('tempo');reset();demoSave={bpm:0,events:null};
+  if(k==='slow'){demoSave.bpm=bpm;setBpm(Math.max(30,Math.round(bpm*.6)));}
+  if(k==='strum'){const sw=strumWords(),ch=events.filter(e=>(e.alts&&e.alts.length>=2)||e.mute);
+    if(sw&&ch.length){const bars=src==='song'&&song?song.bars:null,b0=ch[0].beat;let bs,be;
+      if(bars){let i=0;while(i+1<bars.length&&bars[i+1]<=b0+1e-6)i++;bs=bars[i];be=i+1<bars.length?bars[i+1]:bs+4;}else{bs=Math.floor(b0/4)*4;be=bs+4;}
+      const one=events.filter(e=>e.beat>=bs-1e-6&&e.beat<be-1e-6),L=be-bs;
+      if(one.length){demoSave.events=events;events=[...one,...one.map(e=>({...e,beat:e.beat+L,state:'pending'}))];lastOut=events;idx=0;
+        scrollBeat=Math.min(baseBeat,events[0].beat);subtitle('Schlagmuster  '+sw.arrows+'   ·   zählen: '+sw.count);}}}
+  demo=true;start();}
+$('#demoBtn').onclick=()=>{if(demo||(!demoAbort&&$('#sub').classList.contains('on'))){stopDemo();if(running&&!paused)start();return;}demoMenu();};
+{const rb=$('#resetBtn'),o=rb.onclick;rb.onclick=()=>{stopDemo();o();};}
 
 // ---------- Akkord-Lexikon ----------
 const LEX=['Em','Am','C','G','D','E','A','Dm','Fmaj7','F','Hm','E7','A7','D7','G7','H7','C7','Em7','Am7','Dm7','Cadd9','Dsus2','Dsus4','Asus2','Asus4','Cmaj7','F#m','E5','A5'];
