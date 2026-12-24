@@ -43,6 +43,7 @@ main{flex:1;min-height:0;position:relative}
 #vPlay>.ctl{position:sticky;bottom:0;z-index:5;background:linear-gradient(180deg,rgba(15,13,12,0),var(--bg) 22%);margin-top:auto}
 #vPlay>.stage{flex:1 0 auto}
 /* Song-Fokus */
+.clRow{display:none;gap:8px;justify-content:center;padding:8px 14px 0}.clRow.on{display:flex}.clRow .chip{padding:8px 12px;font-size:14px;flex:1 1 0;white-space:nowrap}
 body.focus #nav [data-v=coach],body.focus #nav [data-v=lib],body.focus #todayBar,body.focus .xOnly{display:none!important}
 .spHead{margin:6px 2px 10px}.spT{display:flex;align-items:center;gap:12px;margin-top:6px}.spT>div{flex:1;min-width:0}
 .spT b{display:block;font-size:22px;line-height:1.2}.spT small{color:var(--mute);font-size:13px}
@@ -314,6 +315,7 @@ nav button.on{color:var(--amber)}
       <button class="chip" id="learnBtn">🎓 Lernen</button>
       <button class="chip" id="optBtn" title="Weitere Optionen">⚙</button>
     </div>
+    <div class="clRow" id="clRow"><button class="chip" id="clHear">🔊 Stück anhören</button><button class="chip" id="clSlow">🐢 Langsam</button><button class="chip" id="clAgain">⏮ Von vorn</button></div>
     <div class="ctl">
       <button class="rb" id="playBtn" aria-label="Ton vorspielen">🔊</button>
       <button class="rb" id="resetBtn" aria-label="Neu starten">↺</button>
@@ -1303,7 +1305,7 @@ function tick(){
       if(curFree&&curFree.omc&&src==='free'&&omcT&&now-omcT>60000){finish();requestAnimationFrame(tick);return;}
       const ev=events[idx];
       if(ev&&useOnset()){
-        let done=false;
+        let done=false;if(now<clMute)onQ.length=0;   // App spielt gerade selbst vor
         while(onQ.length&&!done){const r=onQ.shift();if(r.t<=lastUsedOn)continue;
           // gleicher Ton nochmal: nur ein neuer Anschlag mit etwas Abstand zählt (kein Doppel-Auslöser)
           if(lastHitPc===pc(ev.midi)&&r.t-lastUsedOn<280)continue;
@@ -2352,7 +2354,7 @@ function strumEv(ev,when){try{ensureAC();}catch(e){return}const t0=when||ac.curr
     const s=ac.createBufferSource(),f=ac.createBiquadFilter();f.type='bandpass';f.frequency.value=ev.dir==='u'?2200:1400;s.buffer=b;s.connect(f).connect(ac.destination);s.start(t0);return;}
   const ns=[ev,...(ev.alts||[])].sort((a,b)=>a.midi-b.midi);if(ev.dir==='u')ns.reverse();
   const g=ns.length>2?.32:.7;ns.forEach((n,k)=>noteAt(n.midi,t0+k*.013,g*(ev.dir==='u'&&k>2?.6:1)));}
-$('#playBtn').onclick=()=>{const ev=events[idx];if(!ev)return;if(ev.alts||ev.mute)strumEv(ev);else pluck(ev.midi);};
+$('#playBtn').onclick=()=>{if(clCtx&&src==='song'){clListen(.8);return;}const ev=events[idx];if(!ev)return;if(ev.alts||ev.mute)strumEv(ev);else pluck(ev.midi);};
 
 // ---------- Untertitel und Sprecher ----------
 function subtitle(t){const el=$('#sub');if(!el)return;el.querySelector('span').textContent=t||'';el.classList.toggle('on',!!t);}
@@ -2596,6 +2598,16 @@ function clSave(sg,sec,at){sg.cl=sg.cl||{};const K=chunkK(),p=sg.cl[sec.key];if(
 function clNext(sg){const secs=songSecs(sg).filter(s=>s.n&&!s.rep);for(const s of secs){const L=ladder(s.n,chunkK()),at=clProg(sg,s);if(at<L.length)return {sec:s,i:at,L};}return null;}
 
 let clCtx=null;
+// Das Mikro hört den Lautsprecher mit: während des Vorspielens nichts werten und danach alles Gehörte verwerfen
+function deafUntil(ms){clMute=performance.now()+ms;}
+let clMute=0;
+function clearHeard(){onQ.length=0;onLog.length=0;lastUsedOn=performance.now();aheadT=0;wrongPend=null;}
+function clListen(spd){if(!clCtx||!events.length)return;const c=clCtx,wasRun=running&&!paused;if(wasRun)start();
+  const d=previewEvs(events,spd)*1000+350;deafUntil(d);subtitle('🔊 '+stepLabel(c.L[c.i])+(spd<.7?' · langsam':''));
+  clearTimeout(clListen.t);clListen.t=setTimeout(()=>{if(clCtx!==c)return;subtitle('');clearHeard();if(wasRun&&paused)start();},d);}
+$('#clHear').onclick=()=>clListen(.8);
+$('#clSlow').onclick=()=>clListen(.5);
+$('#clAgain').onclick=()=>{if(!clCtx)return;if(running&&!paused)start();reset();clearHeard();start();};
 // kurz vorspielen (nur Klang), damit man weiß, wie das Stück klingt
 function previewEvs(evs,spd){try{ensureAC();}catch(e){return 0;}const b0=evs[0].beat,spb=60/Math.max(40,song.bpm*spd),t0=ac.currentTime+.15;let end=0;
   evs.forEach(e=>{const w=t0+(e.beat-b0)*spb;if(e.mute||(e.alts&&e.alts.length>=2))strumEv(e,w);else noteAt(e.midi,w,.7);end=Math.max(end,(e.beat-b0+Math.min(e.dur||1,1.5))*spb);});
@@ -2612,7 +2624,7 @@ function clGo(sg,sec,i){if(running&&!paused)start();
   reset();clCtx={sg,sec,L,i,ok:0,need:st.tempo?1:2};show('play');updHud();
   // neues Stück: erst anhören, dann geht es los
   const c=clCtx;
-  if(!st.tempo&&store.get('gt-prev',true)){const d=previewEvs(events,.8);subtitle('🔊 Hör zu: '+stepLabel(st));setTimeout(()=>{if(clCtx===c&&!running){subtitle('Jetzt du – ich warte auf jeden Ton');setTimeout(()=>{if(clCtx===c)subtitle('');},1800);start();}},d*1000+250);}
+  if(!st.tempo&&store.get('gt-prev',true)){const d=previewEvs(events,.8);deafUntil(d*1000+250);subtitle('🔊 Hör zu: '+stepLabel(st));setTimeout(()=>{if(clCtx===c&&!running){clearHeard();subtitle('Jetzt du – ich warte auf jeden Ton');setTimeout(()=>{if(clCtx===c)subtitle('');},1800);start();}},d*1000+250);}
   else{subtitle(st.tempo?'Im Tempo: einfach durchspielen, Fehler sind okay – 85 % reichen':'');setTimeout(()=>{if(clCtx===c&&!st.tempo)subtitle('');},2500);if(!st.tempo)start();}}
 // Ende eines Durchgangs im Stück-für-Stück-Modus
 function clFinish(){const c=clCtx,st=c.L[c.i],n=events.length;
@@ -2689,7 +2701,7 @@ openSong=function(id){if(!extras()){openSongPage(id);return;}return openSongRaw(
   bl.onclick=()=>{if(running&&!paused)start();song&&!extras()?openSongPage(song.id):show('songs');};}
   $('#learnBtn').textContent=extras()?'🎓 Lernen':'🧩 Teile';
   // im Stück-Modus nur das Nötige zeigen
-  const cl=!!(clCtx&&src==='song');$('#songRow').style.display=cl?'none':'';$('#practRow').style.display=cl?'none':'';};}
+  const cl=!!(clCtx&&src==='song');$('#songRow').style.display=cl?'none':'';$('#practRow').style.display=cl?'none':'';$('#clRow').classList.toggle('on',cl);};}
 $('#learnBtn').onclick=()=>{if(!song)return;if(extras())openLearn();else openSongPage(song.id);};
 // Vorschlag oben in der Song-Liste: Weiter lernen
 {const r0=renderSongs;renderSongs=function(){r0();if(extras())return;const tip=$('#songTip'),last=lastSong();if(!last||!last.events)return;const nx=clNext(last);
