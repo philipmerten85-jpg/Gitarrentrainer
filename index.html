@@ -43,14 +43,27 @@ main{flex:1;min-height:0;position:relative}
 #vPlay>.ctl{position:sticky;bottom:0;z-index:5;background:linear-gradient(180deg,rgba(15,13,12,0),var(--bg) 22%);margin-top:auto}
 #vPlay>.stage{flex:1 0 auto}
 /* Song-Fokus */
-.clRow{display:none;gap:8px;justify-content:center;padding:8px 14px 0}.clRow.on{display:flex}.clRow .chip{padding:8px 12px;font-size:14px;flex:1 1 0;white-space:nowrap}
+.clRow{display:none;flex-direction:column;gap:6px;padding:6px 14px 0}.clRow.on{display:flex}
+#clInfo{display:flex;align-items:baseline;gap:8px;font-size:14px;line-height:1.3}#clInfo b{font-weight:600;flex:1;min-width:0}#clInfo span{color:var(--green);font-weight:700;white-space:nowrap}
+.clB{display:flex;gap:8px}.clB .chip{padding:8px 10px;font-size:14px;flex:1 1 0;white-space:nowrap}
+body:not(.focus) .fOnly{display:none}
+.spT em{display:block;font-style:normal;font-size:13px;color:var(--amber);margin-top:2px}
+.spSkip{display:block;margin:6px auto 0;background:none;border:0;color:var(--mute);font-size:13px;text-decoration:underline;padding:6px}
+.spSec.cur{border-color:var(--amber)}
+.spSec h4 i{cursor:pointer;color:var(--mute)}.spSec h4 i.ok{color:var(--green)}
+.stepList{display:none;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.stepList.on{display:flex}
+.stepList .chip{font-size:13px;padding:6px 10px}.chip.done{border-color:#3ddc84;color:#3ddc84}.chip.rst{color:var(--mute);border-style:dashed}
+.spProb{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}.spProb .chip{font-size:14px;padding:8px 12px;border-color:#a0522d}.spProb small{width:100%;color:var(--mute);font-size:12px;margin-top:2px}
+.spSet{display:flex;flex-direction:column;gap:10px}.spSet .spK{margin:0}.spSet .spPv{margin:0}
+.sw3{margin-top:0}.swR{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:10px 0 4px;margin-top:8px}
+.swR b{display:block;font-weight:500;font-size:15px}.swR small{color:var(--mute);font-size:12px}
 body.focus #nav [data-v=coach],body.focus #nav [data-v=lib],body.focus #todayBar,body.focus .xOnly{display:none!important}
 .spHead{margin:6px 2px 10px}.spT{display:flex;align-items:center;gap:12px;margin-top:6px}.spT>div{flex:1;min-width:0}
 .spT b{display:block;font-size:22px;line-height:1.2}.spT small{color:var(--mute);font-size:13px}
 .spGo{width:100%;display:flex;flex-direction:column;align-items:center;gap:2px;padding:13px 16px;font-size:17px}.spGo small{font-weight:500;font-size:13px;opacity:.85}
 .spK{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:12px 2px 0;font-size:13px;color:var(--mute)}.spK>span{margin-right:4px}.spK .chip{padding:6px 11px;font-size:13px}
 .spPv{display:flex;align-items:center;gap:6px;margin-left:auto;font-size:13px}
-.spSec h4{display:flex;align-items:baseline;gap:8px;font-size:17px}.spSec h4 i{font-style:normal;font-size:12px;color:var(--green);margin-left:auto;font-weight:500}
+.spSec h4{display:flex;align-items:baseline;gap:8px;font-size:17px}.spSec h4 i{font-style:normal;font-size:13px;color:var(--mute);margin-left:auto;font-weight:500}
 .spSec .chs{font-size:13px}.spSec .steps button{font-size:14px;padding:8px 12px}
 .pbar{height:5px;border-radius:3px;background:#2e251d;margin:2px 0 10px;overflow:hidden}.pbar div{height:100%;background:var(--green);border-radius:3px}
 /* nichts zusammenquetschen: lieber scrollen, die Start-Leiste bleibt unten fest */
@@ -59,6 +72,9 @@ body.focus #nav [data-v=coach],body.focus #nav [data-v=lib],body.focus #todayBar
 .songCtl #ytRow{display:none}body.opts .songCtl #ytRow{display:flex}
 @media (max-height:700px){#vPlay>.stage{min-height:185px}#vPlay>#fret{height:72px;margin-top:4px}}
 @media (max-width:380px){#demoBtn .lbl{display:none}}
+@media (max-height:640px){body.clmode #vPlay>#fret{display:none}}
+@media (max-height:700px){.clRow.on{flex-direction:row;align-items:center;gap:8px}#clInfo{flex:1;min-width:0;font-size:13px;flex-wrap:wrap;gap:2px 8px}
+  .clB{flex:0 0 auto;gap:6px}.clB .chip{flex:0 0 auto;padding:8px 10px;font-size:16px}.clB .chip .t{display:none}}
 @media (max-height:760px){#fret{height:80px;margin-top:4px}.practRow{padding-top:6px}.songCtl{padding-top:6px;gap:4px}.ctl{padding:8px 14px}}
 
 /* HUD */
@@ -89,6 +105,7 @@ body.focus #nav [data-v=coach],body.focus #nav [data-v=lib],body.focus #todayBar
 #count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:96px;font-weight:700;color:var(--amber);pointer-events:none;opacity:0;text-shadow:0 0 40px rgba(242,165,65,.5)}
 .sheet{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(20,17,15,.9);padding:16px;text-align:center;flex-direction:column;gap:8px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .sheet.on{display:flex}
+.sheet{overflow-y:auto}.sheet #shBtns .chip{padding:9px 13px;font-size:14px}
 .sheet .res{font-size:44px;font-weight:700;font-family:var(--mono)}
 .sheet .msg{font-size:16px;max-width:420px;line-height:1.4}
 .sheet .det{font-size:13px;color:var(--mute)}
@@ -315,7 +332,7 @@ nav button.on{color:var(--amber)}
       <button class="chip" id="learnBtn">🎓 Lernen</button>
       <button class="chip" id="optBtn" title="Weitere Optionen">⚙</button>
     </div>
-    <div class="clRow" id="clRow"><button class="chip" id="clHear">🔊 Stück anhören</button><button class="chip" id="clSlow">🐢 Langsam</button><button class="chip" id="clAgain">⏮ Von vorn</button></div>
+    <div class="clRow" id="clRow"><div id="clInfo"></div><div class="clB"><button class="chip" id="clHear" aria-label="Stück anhören">🔊<span class="t"> Anhören</span></button><button class="chip" id="clSlow" aria-label="Langsam anhören">🐢<span class="t"> Langsam</span></button><button class="chip" id="clAgain" aria-label="Von vorn">⏮<span class="t"> Von vorn</span></button></div></div>
     <div class="ctl">
       <button class="rb" id="playBtn" aria-label="Ton vorspielen">🔊</button>
       <button class="rb" id="resetBtn" aria-label="Neu starten">↺</button>
@@ -2571,145 +2588,374 @@ $('#goalChip').onclick=openToday;
 todayBar();
 
 // =====================================================================================
-// Song-Fokus: Song-Seite mit Abschnitten (Intro, Strophe, Refrain …) und „Stück für Stück“:
-// erst Töne 1–4, dann 5–8, dann 1–8 zusammen, dann 9–12, 13–16, 9–16, dann 1–16 … (Pyramide),
-// jedes Stück zweimal sauber, danach der ganze Teil im Tempo (60 % → 80 % → 100 %).
+// Song-Fokus: Song-Seite mit Abschnitten (Intro, Strophe, Refrain …) und „Stück für Stück“.
+// Lernleiter je Teil: Töne 1–4, 5–8, 1–8, 9–12, 13–16, Übergang 7–10, 9–16, 1–16 … (Pyramide),
+// Übergang vom vorigen Teil, „Im Takt mit Klick“ (warten + Metronom, Timing zählt), dann Tempo 60 % / 80 %.
+// Dazu: tägliche Wiederholung, Problemstellen, Mitspielen zum Original, Übungszeit je Song.
 // =====================================================================================
 const extras=()=>!!store.get('gt-extras',false);
 function applyFocus(){const on=extras();document.body.classList.toggle('focus',!on);const t=$('#extrasT');if(t)t.checked=on;}
 $('#extrasT').onchange=e=>{store.set('gt-extras',e.target.checked);applyFocus();todayBar();};
-// Abschnitte; ein Teil mit genau denselben Tönen wie ein früherer (z. B. 2. Strophe) teilt dessen Fortschritt
-function songSecs(sg){const secs=sg.secs||chunkSecs(sg),seen={};
-  return secs.map((s,i)=>{const ev=sg.events.filter(e=>e.bar>=s.from&&e.bar<=s.to),sig=ev.map(e=>e.midi+'.'+(e.alts?e.alts.length:0)).join(',');
-    const first=sig&&seen[sig];if(sig&&!first)seen[sig]=s;const o=first||s;
-    return {name:s.name,from:s.from,to:s.to,i,n:ev.length,key:o.name+'#'+o.from,rep:first?first.name:null};});}
-const secEv=(sg,sec)=>sg.events.filter(e=>e.bar>=sec.from&&e.bar<=sec.to);
+const ekey=e=>(+e.beat).toFixed(3);
+const isChEv=e=>!!(e&&(e.mute||(e.alts&&e.alts.length>=2)));
 const chunkK=()=>store.get('gt-chunk',4);
-function ladder(n,K){const c=Math.ceil(n/K),st=[];
-  const rec=(a,b)=>{if(a===b){st.push([a,b]);return;}const m=Math.floor((a+b)/2);rec(a,m);rec(m+1,b);st.push([a,b]);};
-  if(c)rec(0,c-1);
-  const out=st.map(([a,b])=>({from:a*K,to:Math.min(n,(b+1)*K)-1,whole:a===0&&b===c-1,join:a!==b}));
-  if(n)[.6,.8,1].forEach(t=>out.push({tempo:t,from:0,to:n-1}));
-  return out;}
-function stepLabel(st){return st.tempo?'Ganzer Teil im Tempo · '+Math.round(st.tempo*100)+' %':(st.whole&&st.join?'Ganzer Teil zusammen · ':st.join?'Zusammen: ':'')+'Töne '+(st.from+1)+'–'+(st.to+1);}
-function clProg(sg,sec){const p=((sg.cl||{})[sec.key])||null,K=chunkK();return p&&p.K===K?p.at:0;}
-function clSave(sg,sec,at){sg.cl=sg.cl||{};const K=chunkK(),p=sg.cl[sec.key];if(!p||p.K!==K||at>p.at)sg.cl[sec.key]={K,at};sg.last=Date.now();saveSongs();}
-// nächster offener Schritt im ganzen Song
-function clNext(sg){const secs=songSecs(sg).filter(s=>s.n&&!s.rep);for(const s of secs){const L=ladder(s.n,chunkK()),at=clProg(sg,s);if(at<L.length)return {sec:s,i:at,L};}return null;}
+function dayKeys(n){const o=[];for(let i=0;i<n;i++){const d=new Date(Date.now()-i*864e5);o.push(d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate());}return o;}
+function bump(sg,f,v){const o=sg[f]||(sg[f]={}),d=today();o[d]=(o[d]||0)+v;}
+function weekSum(sg,f){const o=sg[f]||{};return dayKeys(7).reduce((a,k)=>a+(o[k]||0),0);}
+function songStreak(sg){const o=sg.tl||{},ks=dayKeys(400);let i=(o[ks[0]]||0)>=60?0:1,n=0;while(i<ks.length&&(o[ks[i]]||0)>=60){n++;i++;}return n;}
+const ringL=p=>ring(p).replace(/background:conic-gradient\(#ff5a5a/,'background:conic-gradient(#f2a541');
+const fmtM=s=>s<60?(s?'<1':'0'):String(Math.round(s/60));
 
-let clCtx=null;
-// Das Mikro hört den Lautsprecher mit: während des Vorspielens nichts werten und danach alles Gehörte verwerfen
-function deafUntil(ms){clMute=performance.now()+ms;}
-let clMute=0;
+// ---------- Teile ----------
+function secIdx(sg,s){const o=[];sg.events.forEach((e,i)=>{if(e.bar>=s.from&&e.bar<=s.to)o.push(i);});return o;}
+// Ein Teil mit genau denselben Tönen wie ein früherer (z. B. 2. Strophe) teilt dessen Lernleiter und Fortschritt
+function songSecs(sg){const secs=sg.secs||chunkSecs(sg),seen={};let prev=null;
+  return secs.map((s,i)=>{const ix=secIdx(sg,s),sig=ix.map(j=>{const e=sg.events[j];return e.midi+'.'+(e.alts?e.alts.length:0)+'.'+(+(e.beat-sg.bars[e.bar]).toFixed(2));}).join(',');
+    const first=sig?seen[sig]:null;
+    const r=first?{...first,name:s.name,from:s.from,to:s.to,i,rep:first.name,firstFrom:first.from}
+      :{name:s.name,from:s.from,to:s.to,i,n:ix.length,ix,key:s.name+'#'+s.from,rep:null,prevIx:prev?prev.ix.slice(-3):null,prevName:prev?prev.name:null};
+    if(sig&&!first)seen[sig]=r;if(ix.length)prev={ix,name:s.name};return r;});}
+function unitOf(sec,sg){const ix=sec.ix||[];const ch=ix.filter(j=>isChEv(sg.events[j])).length;return ch>ix.length/2?'Schläge':'Töne';}
+const grooveSpd=sg=>Math.min(.7,Math.max(.5,48/(sg.bpm||100)));
+// Stücke etwa gleich groß (keine Mini-Reste), Grenzen möglichst auf Taktanfängen – bei Akkorden ist ein Stück dann oft genau ein Takt
+function chunkB(sg,sec){const n=sec.n,K=chunkK(),E=k=>sg.events[sec.ix[k]],bars=[];let st=0;
+  for(let k=1;k<=n;k++)if(k===n||E(k).bar!==E(k-1).bar){bars.push([st,k-1]);st=k;}
+  const out=[],len=x=>x[1]-x[0]+1;let cur=null;
+  for(const bb of bars){const l=len(bb);
+    if(l>1.6*K){if(cur){out.push(cur);cur=null;}const c=Math.round(l/K);for(let j=0;j<c;j++)out.push([bb[0]+Math.round(j*l/c),bb[0]+Math.round((j+1)*l/c)-1]);continue;}
+    if(!cur)cur=[bb[0],bb[1]];else if(len(cur)+l<=1.6*K)cur[1]=bb[1];else{out.push(cur);cur=[bb[0],bb[1]];}
+    if(len(cur)>=.75*K){out.push(cur);cur=null;}}
+  if(cur){const L=out[out.length-1];if(L&&len(cur)<.5*K&&len(L)+len(cur)<=2*K)L[1]=cur[1];else out.push(cur);}
+  return out;}
+function ladder(sg,sec){const n=sec.n,out=[];out.core=0;if(!n)return out;const ch=chunkB(sg,sec),c=ch.length;
+  const R=(a,b)=>({from:ch[a][0],to:ch[b][1]});
+  const rec=(a,b)=>{if(a===b){out.push({...R(a,a),kind:'chunk'});return;}const m=(a+b)>>1;rec(a,m);rec(m+1,b);
+    if(b-a+1>2){const s=ch[m+1][0];out.push({from:Math.max(0,s-2),to:Math.min(n-1,s+1),kind:'trans'});}
+    out.push({...R(a,b),kind:'join',whole:a===0&&b===c-1});};
+  rec(0,c-1);
+  if(sec.prevIx&&sec.prevIx.length)out.push({kind:'entry',from:0,to:Math.min(n,3)-1,pre:sec.prevIx,prevName:sec.prevName});
+  if(n>=3)out.push({kind:'groove',from:0,to:n-1,spd:grooveSpd(sg)});
+  out.push({kind:'tempo',tempo:.6,from:0,to:n-1});
+  out.core=out.length;
+  out.push({kind:'tempo',tempo:.8,from:0,to:n-1});
+  return out;}
+function songSec(sg){return {name:'Ganzer Song',key:'#song',from:0,to:sg.bars.length-1,n:sg.events.length,ix:sg.events.map((e,i)=>i),song:true};}
+function songLadder(sg){const n=sg.events.length,many=songSecs(sg).filter(s=>s.n&&!s.rep).length>1,out=[];
+  if(many){out.push({kind:'swait',from:0,to:n-1});[.6,.8].forEach(t=>out.push({kind:'tempo',tempo:t,from:0,to:n-1,song:true}));}
+  out.push({kind:'tempo',tempo:1,from:0,to:n-1,song:true});out.core=out.length;return out;}
+const secL=(sg,sec)=>sec.song?songLadder(sg):ladder(sg,sec);
+function stepLabel(st,sec,sg){const u=sec&&sg?unitOf(sec,sg):'Töne',r=' '+(st.from+1)+'–'+(st.to+1);
+  switch(st.kind){case 'chunk':return u+r;case 'join':return (st.whole?'Ganzer Teil zusammen · ':'Zusammen: ')+u+r;
+    case 'trans':return 'Übergang: '+u+r;case 'entry':return 'Übergang von „'+st.prevName+'“';
+    case 'groove':return 'Im Takt mit Klick · '+Math.round(st.spd*100)+' %';
+    case 'tempo':return (st.song?'Ganzer Song':'Ganzer Teil')+' im Tempo · '+Math.round(st.tempo*100)+' %';
+    case 'swait':return 'Ganzer Song am Stück';case 'review':return 'Wiederholen: '+(st.from===0&&sec&&st.to===sec.n-1?'ganzer Teil':u+r);
+    case 'spot':return 'Stelle üben · '+st.label;case 'slow':return 'Langsamer · '+Math.round(st.tempo*100)+' %';}return '';}
+
+// ---------- Fortschritt ----------
+function clRec(sg,key){sg.cl=sg.cl||{};let p=sg.cl[key];
+  if(p&&typeof p.at==='number')p=sg.cl[key]={at:{[p.K||4]:p.at}};   // altes Format
+  if(!p)p=sg.cl[key]={at:{}};return p;}
+function clProg(sg,sec,L){if(!sg.cl||!sg.cl[sec.key])return 0;L=L||secL(sg,sec);const q=clRec(sg,sec.key);let a=q.at[sec.song?0:chunkK()]||0;
+  if(a>=L.core&&!q.core)q.core=Date.now();if(a>=L.length&&!q.done)q.done=Date.now();   // gelernt bleibt gelernt, auch bei anderer Stückgröße
+  if(q.done)a=Math.max(a,L.length);else if(q.core)a=Math.max(a,L.core);return Math.min(a,L.length);}
+function clSave(sg,sec,L,at){const old=clProg(sg,sec,L),q=clRec(sg,sec.key),k=sec.song?0:chunkK();q.at[k]=Math.max(q.at[k]||0,at);
+  if(at>=L.core&&!q.core)q.core=Date.now();if(at>=L.length&&!q.done)q.done=Date.now();if(at>old)bump(sg,'sl',1);sg.last=Date.now();saveSongs();}
+function learnPct(sg){const secs=songSecs(sg).filter(s=>s.n&&!s.rep);if(!secs.length)return 0;let a=0,t=0;
+  for(const s of secs){const L=secL(sg,s);a+=s.n*Math.min(1,clProg(sg,s,L)/L.length);t+=s.n;}
+  const S=songSec(sg),SL=songLadder(sg),sp=clProg(sg,S,SL)/SL.length;return Math.round((a/t*.8+sp*.2)*100);}
+function secsLearned(sg){const secs=songSecs(sg).filter(s=>s.n&&!s.rep);return {n:secs.filter(s=>{const L=secL(sg,s);return clProg(sg,s,L)>=L.core;}).length,t:secs.length};}
+// Tägliche Wiederholung: wer an einem früheren Tag geübt hat, wiederholt heute zuerst kurz aus dem Kopf
+function reviewDue(sg,secs){const td=today();if(sg.rvDay===td)return null;
+  const earlier=sg.lastDay&&(sg.lastDay!==td||sg.prevDay);if(!earlier)return null;
+  let best=null;
+  for(const s of secs){const L=secL(sg,s),at=clProg(sg,s,L);if(!(at>0&&at<L.core))continue;
+    for(let j=0;j<at;j++){const st=L[j];if(!['chunk','join','trans'].includes(st.kind))continue;const len=st.to-st.from+1;if(!best||len>=best.len)best={sec:s,st:{kind:'review',from:st.from,to:st.to},len};}}
+  const rv=sg.rvs||{},learned=secs.filter(s=>{const L=secL(sg,s);return clProg(sg,s,L)>=L.core;}).sort((a,b)=>(rv[a.key]||0)-(rv[b.key]||0));
+  let r=best;if((!r||r.len<6)&&learned.length){const p=learned[0];r={sec:p,st:{kind:'review',from:0,to:p.n-1},len:p.n};}
+  if(!r||r.len<3)return null;
+  return {review:true,sec:r.sec,st:r.st};}
+function clNext(sg,noRv){const secs=songSecs(sg).filter(s=>s.n&&!s.rep);if(!secs.length)return null;
+  if(!noRv){const rv=reviewDue(sg,secs);if(rv)return rv;}
+  for(const s of secs){const L=secL(sg,s),at=clProg(sg,s,L);if(at<L.core)return {sec:s,i:at,L};}
+  for(const s of secs){const L=secL(sg,s),at=clProg(sg,s,L);if(at<L.length)return {sec:s,i:at,L};}
+  const S=songSec(sg),L=songLadder(sg),at=clProg(sg,S,L);if(at<L.length)return {sec:S,i:at,L};return null;}
+function nextLabel(sg,nx){if(!nx)return 'Alles gelernt – spiel den ganzen Song';
+  if(nx.review)return '🔁 Erst kurz wiederholen: '+nx.sec.name;
+  return nx.sec.name+' · '+stepLabel(nx.L[nx.i],nx.sec,sg)+(nx.sec.song?'':' (Schritt '+(nx.i+1)+'/'+nx.L.length+')');}
+function goNext(sg,nx){if(!nx){playWhole(sg);return;}if(nx.review)runStep({sg,sec:nx.sec,st:nx.st,kind:'review'});else clGo(sg,nx.sec,nx.i,nx.L);}
+
+// ---------- Problemstellen ----------
+function trackMiss(sg,evs,md){const m=sg.miss||(sg.miss={});
+  evs.forEach((e,i)=>{if(e.state==='pending')return;const k=ekey(e);let v=m[k]||0;
+    if(e.state!=='hit'||e.wrong)v+=1;else if(md==='wait'&&i>0&&e.rt>4.5)v+=.4;else v*=.6;
+    if(v<.2)delete m[k];else m[k]=Math.min(5,+v.toFixed(2));});}
+function secOfBar(sg,bar){return songSecs(sg).find(s=>bar>=s.from&&bar<=s.to);}
+function probSpots(sg){const m=sg.miss||{},ev=sg.events,hot=[];ev.forEach((e,i)=>{if((m[ekey(e)]||0)>=1.5)hot.push(i);});
+  const g=[];for(const i of hot){const L=g[g.length-1];if(L&&i-L.b<=2)L.b=i;else g.push({a:i,b:i});}
+  return g.map(x=>{let a=Math.max(0,x.a-1),b=Math.min(ev.length-1,x.b+1);if(b-a<2)b=Math.min(ev.length-1,a+2);if(b-a>7)b=a+7;
+    let sc=0;for(let i=x.a;i<=x.b;i++)sc+=m[ekey(ev[i])]||0;return {a,b,sc,bar:ev[a].bar};}).sort((p,q)=>q.sc-p.sc).slice(0,3);}
+function spotLabel(sg,a,b){const s=secOfBar(sg,sg.events[a].bar);return (s?s.name+' · ':'')+'Takt '+(sg.events[a].bar+1)+' · '+(b-a+1)+' '+(isChEv(sg.events[a])?'Schläge':'Töne');}
+
+// ---------- Ablauf eines Schritts ----------
+let clCtx=null,clMute=0,clT=0,gv=null,clAutoT=0;
+const isCl=()=>!!(clCtx&&src==='song'&&song===clCtx.sg&&events===clCtx.ev0);
+function deaf(ms){clMute=performance.now()+ms;}
 function clearHeard(){onQ.length=0;onLog.length=0;lastUsedOn=performance.now();aheadT=0;wrongPend=null;}
+function previewEvs(evs,spd){try{ensureAC();}catch(e){return 0;}const b0=evs[0].beat,spb=60/Math.max(40,song.bpm*spd),t0=ac.currentTime+.15;let end=0;
+  evs.forEach(e=>{const w=t0+(e.beat-b0)*spb;if(isChEv(e))strumEv(e,w);else noteAt(e.midi,w,.7);end=Math.max(end,(e.beat-b0+Math.min(e.dur||1,1.5))*spb);});
+  return end+.25;}
+function stepIdx(sg,o){const st=o.st;if(st.g)return Array.from({length:st.g[1]-st.g[0]+1},(_,k)=>st.g[0]+k);
+  const ix=o.sec.ix.slice(st.from,st.to+1);return st.pre?st.pre.concat(ix):ix;}
+function needOf(st,n){return st.kind==='spot'?3:['chunk','join','trans','entry'].includes(st.kind)?(n>16?1:2):1;}
+function clGo(sg,sec,i,L){L=L||secL(sg,sec);i=Math.max(0,Math.min(L.length-1,i));runStep({sg,sec,L,i,st:L[i],kind:'ladder'});}
+function runStep(o){
+  if(demo)stopDemo();if(running&&!paused)start();clearTimeout(clT);clearTimeout(clAutoT);gv=null;$('#sheet').classList.remove('on');
+  const sg=o.sg;if(!song||song.id!==sg.id||src!=='song')openSongRaw(sg.id);
+  const st=o.st,ix=stepIdx(sg,o).filter(j=>j>=0&&j<sg.events.length);if(!ix.length)return;
+  const evs=ix.map(j=>({...sg.events[j],state:'pending',wrong:0,rt:0,off:null,gi:j}));
+  const b0=Math.min(...evs.map(e=>e.bar)),b1=Math.max(...evs.map(e=>e.bar));
+  $('#barFrom').value=b0+1;$('#barTo').value=b1+1;$('#songLoop').checked=false;$('#spd').value='1';pract='all';
+  applySong();
+  if(!micOn)toggleMic();
+  events=evs;const tempo=st.kind==='tempo'||st.kind==='slow';
+  if(tempo){songSpeed=st.tempo;setBpm(song.bpm*st.tempo);setMode('tempo');}
+  else{setMode('wait');if(st.kind==='groove')setBpm(song.bpm*st.spd);}
+  reset();
+  clCtx={...o,ok:0,fails:0,need:needOf(st,evs.length),bad:{},ev0:events};
+  show('play');updHud();stepIntro(clCtx,true);}
+function stepIntro(c,first){const st=c.st;events.forEach(e=>{delete e.ht;});clearTimeout(clT);
+  const later=(ms,fn)=>{clT=setTimeout(()=>{if(clCtx===c)fn();},ms);};
+  if(st.kind==='groove'){countIn(c,first);return;}
+  if(st.kind==='tempo'||st.kind==='slow'){if(first){subtitle(stepLabel(st,c.sec,c.sg)+' – Fehler sind okay, 85 % reichen');later(2600,()=>subtitle(''));}start();return;}
+  if(first&&st.kind!=='review'&&store.get('gt-prev',true)){const d=previewEvs(events,.8)*1000+300;deaf(d);subtitle('🔊 Hör zu: '+stepLabel(st,c.sec,c.sg));
+    later(d,()=>{if(running)return;clearHeard();subtitle('Jetzt du – ich warte auf jeden Ton');later(1800,()=>subtitle(''));start();});return;}
+  if(first&&st.kind==='review'){subtitle('🔁 Aus dem Kopf – '+stepLabel(st,c.sec,c.sg)+' (🔊 hilft, wenn du hängst)');later(3200,()=>subtitle(''));}
+  else if(first&&st.kind==='spot'){subtitle('🎯 Nur diese Stelle – 3× sauber, dann geht’s zurück');later(2600,()=>subtitle(''));}
+  start();}
+function again(c,msg){subtitle(msg||'');reset();events.forEach(e=>{delete e.ht;});
+  clT=setTimeout(()=>{if(clCtx!==c||running)return;if(c.st.kind!=='groove')subtitle('');stepIntro(c,false);},c.st.kind==='groove'?1800:1500);}
+// Metronom für „Im Takt“: Holzklick (Rauschen ohne Tonhöhe, damit ihn das Mikro nicht für eine Note hält)
+function gClick(t,acc){const len=Math.floor(ac.sampleRate*.03),b=ac.createBuffer(1,len,ac.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/(len/6));
+  const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();f.type='bandpass';f.frequency.value=acc?3400:2500;f.Q.value=1.4;g.gain.value=acc?1:.65;
+  s.buffer=b;s.connect(f).connect(g).connect(ac.destination);s.start(t);}
+function countIn(c,first){try{ensureAC();}catch(e){start();return;}const spb=60/(song.bpm*c.st.spd),t0=ac.currentTime+.3;gv={c,spb,next:t0,n:0,pre:true};
+  subtitle((first?'Jetzt im Takt: spiel mit dem Klick. ':'')+'1 · 2 · 3 · 4 – los!');
+  clT=setTimeout(()=>{if(clCtx!==c)return;if(gv)gv.pre=false;clearHeard();start();clT=setTimeout(()=>{if(clCtx===c)subtitle('');},1500);},(t0-ac.currentTime+4*spb)*1000-40);}
+setInterval(()=>{if(!gv||!ac)return;if(!clCtx||clCtx!==gv.c||clCtx.st.kind!=='groove'){gv=null;return;}
+  if(!(gv.pre||(running&&!paused))){gv.idle=true;return;}
+  if(gv.idle){gv.idle=false;gv.next=Math.max(gv.next,ac.currentTime+.05);}
+  while(gv.next<ac.currentTime+.12){gClick(gv.next,gv.n%4===0);gv.n++;gv.next+=gv.spb;}},25);
+// Timing im Warten-Modus: passen die Abstände zwischen den Tönen zum Klick?
+function timing(evs,spb){let ok=0,n=0,rs=0;
+  for(let i=1;i<evs.length;i++){const a=evs[i-1],b=evs[i];if(!a.ht||!b.ht)continue;const d=(b.beat-a.beat)*spb;if(d<.15)continue;
+    const x=(b.ht-a.ht)/1000;n++;rs+=x/d;if(Math.abs(x-d)<=Math.max(.16,.35*d))ok++;}
+  return {score:n?ok/n:1,n,ratio:n?rs/n:1};}
+{const h0=hitCurrent;hitCurrent=function(m){const ev=events[idx];if(ev&&!m)ev.ht=performance.now();return h0(m);};}
+
+// Ende eines Durchgangs
+function clFinish(){const c=clCtx,st=c.st,n=events.length,tempo=mode==='tempo';
+  running=false;paused=false;finished=false;keepAwake(false);$('#startBtn').textContent='▶ Start';
+  trackMiss(c.sg,events,mode);if(c.sg.lastDay!==today()){c.sg.prevDay=c.sg.lastDay||null;c.sg.lastDay=today();}
+  const hit=events.filter(e=>e.state==='hit').length,wr=events.filter(e=>e.wrong).length,bad=n-hit;
+  events.forEach(e=>{if(e.state!=='hit'||e.wrong)c.bad[e.gi]=(c.bad[e.gi]||0)+1;});
+  let clean,msg;
+  if(tempo){const p=n?hit/n:0;clean=p>=.85;msg=Math.round(p*100)+' % getroffen'+(clean?'':' – 85 % reichen, nochmal');}
+  else if(st.kind==='groove'){const t=timing(events,60/(song.bpm*st.spd));clean=bad===0&&t.score>=.6;
+    msg=clean?'✓ Timing '+Math.round(t.score*100)+' %':bad?'Fast – '+bad+' ausgelassen, nochmal':'Timing '+Math.round(t.score*100)+' % – '+(t.ratio>1.25?'etwas schneller, mit dem Klick':t.ratio<.8?'nicht hetzen, warte auf den Klick':'spiel jeden Ton auf den Klick')+'; 60 % reichen';}
+  else{const tol=st.kind==='spot'?0:Math.floor(n/(st.kind==='review'?7:10));clean=bad===0&&wr<=tol;
+    msg=clean?(wr?'✓ Gut – '+(wr>1?wr+' kleine Patzer':'1 kleiner Patzer')+', zählt trotzdem':'✓ Sauber!'):(bad?bad+' ausgelassen':wr+' Fehlgriff'+(wr>1?'e':''))+' – nochmal von vorn';}
+  if(clean){c.ok++;c.fails=0;}else{c.ok=0;c.fails++;}
+  saveSongs();
+  if(c.ok<c.need){
+    const esc=tempo||st.kind==='review'?2:3;
+    if(!clean&&c.fails>=esc){stuck(c);return true;}
+    again(c,clean?msg+' · noch '+(c.need-c.ok)+'×':msg);updHud();return true;}
+  complete(c,msg);return true;}
+function sheetBtns(){const btns=$('#shBtns');btns.innerHTML='';
+  return (t,fn,pri)=>{const b=document.createElement('button');b.className='chip'+(pri?' pri':'');b.textContent=t;b.onclick=()=>{clearTimeout(clAutoT);$('#sheet').classList.remove('on');fn();};btns.appendChild(b);return b;};}
+function snap(c){return {sg:c.sg,sec:c.sec,L:c.L,i:c.i,st:c.st,kind:c.kind,parent:c.parent};}
+function complete(c,msg){finished=true;flash('good');subtitle('');const sg=c.sg,add=sheetBtns();let nx=null,head='✓ Sitzt!',m='',d='';
+  if(c.kind==='ladder'){const L=c.L,i=c.i;clSave(sg,c.sec,L,i+1);
+    nx=i+1<L.core?{sec:c.sec,i:i+1,L}:clNext(sg,true);
+    if(i+1===L.core){head='🎉';m=c.sec.song?'Der ganze Song im Tempo!':'„'+c.sec.name+'“ kannst du jetzt!';}
+    else if(i+1===L.length){head='🎉';m=c.sec.song?'Ganzer Song im Originaltempo – geschafft!':'„'+c.sec.name+'“ auch im Tempo 80 %!';}
+    else m='Schritt '+(i+1)+' von '+L.length+' geschafft';}
+  else if(c.kind==='review'){sg.rvDay=today();(sg.rvs||(sg.rvs={}))[c.sec.key]=Date.now();saveSongs();head='🔁 ✓';m='Wiederholung sitzt – gut gemerkt!';nx=clNext(sg,true);}
+  else if(c.parent){const p=c.parent;subtitle((c.kind==='spot'?'🎯 Stelle sitzt':'🐢 Gut')+' – jetzt wieder: '+stepLabel(p.st,p.sec,sg));clT=setTimeout(()=>runStep(p),1600);updHud();return;}
+  else{head='🎯 ✓';m='Die Stelle sitzt!';nx=clNext(sg);}
+  d=(msg&&msg[0]==='✓'&&c.st.kind==='groove'?msg+' · ':'')+(nx?'Als Nächstes: '+nextLabel(sg,nx):'Alle Teile gelernt – spiel den ganzen Song im Originaltempo.');
+  $('#shRes').textContent=head;$('#shRes').style.color='var(--green)';$('#shMsg').textContent=m;$('#shDet').textContent=d;
+  const go=add(nx?'Weiter ▶':'🎸 Ganzer Song',()=>goNext(sg,nx),true);
+  add('Nochmal',()=>runStep(snap(c)));
+  if(c.kind==='ladder'&&!c.sec.song){const sp=probSpots(sg).filter(p=>{const s=secOfBar(sg,p.bar);return s&&s.key===c.sec.key;})[0];
+    if(sp)add('🎯 Stelle festigen',()=>spotGo(sg,sp.a,sp.b));}
+  add('Übersicht',()=>openSongPage(sg.id));
+  $('#sheet').classList.add('on');updHud();
+  if(nx&&store.get('gt-auto',true)){let k=4;const tickA=()=>{if(!$('#sheet').classList.contains('on')||clCtx!==c)return;if(k<=0){$('#sheet').classList.remove('on');goNext(sg,nx);return;}go.textContent='Weiter ▶ '+k;k--;clAutoT=setTimeout(tickA,1000);};tickA();}}
+// Hakt es dreimal hintereinander? → kleiner werden statt frustriert wiederholen
+function stuck(c){finished=true;subtitle('');const add=sheetBtns(),sg=c.sg,tempo=mode==='tempo';
+  let w=-1,wv=0;events.forEach((e,k)=>{const v=c.bad[e.gi]||0;if(v>wv){wv=v;w=k;}});
+  $('#shRes').textContent='🤔';$('#shRes').style.color='var(--amber)';
+  $('#shMsg').textContent=tempo?'Im Tempo hakt es noch.':'Hier hakt es noch.';
+  $('#shDet').textContent='Ganz normal! Kleiner machen geht meist schneller als ewig wiederholen.';
+  if(w>=0&&events.length>3){const a=Math.max(0,w-1),b=Math.min(events.length-1,Math.max(w+1,a+2)),g0=events[a].gi,g1=events[b].gi;
+    if(g1>=g0)add('🎯 Nur die Stelle ('+(b-a+1)+' '+(isChEv(events[w])?'Schläge':'Töne')+')',()=>runStep({sg,sec:c.sec,st:{kind:'spot',g:[g0,g1],label:spotLabel(sg,g0,g1)},kind:'spot',parent:snap(c)}),true);}
+  if(tempo){const t=Math.max(.4,Math.round((c.st.tempo-.2)*20)/20);add('🐢 Langsamer: '+Math.round(t*100)+' %',()=>runStep({sg,sec:c.sec,L:c.L,i:c.i,st:{...c.st,kind:'slow',tempo:t},kind:'slow',parent:snap(c)}),w<0);}
+  if(c.st.kind==='groove'&&c.st.spd>.36){const t=Math.max(.35,Math.round((c.st.spd-.12)*100)/100);add('🐢 Klick langsamer: '+Math.round(t*100)+' %',()=>runStep({...snap(c),st:{...c.st,spd:t}}),w<0);}
+  add('Nochmal',()=>runStep(snap(c)));
+  if(c.kind==='ladder')add('⏭ Überspringen',()=>{clSave(sg,c.sec,c.L,c.i+1);const L=c.L,nx=c.i+1<L.core?{sec:c.sec,i:c.i+1,L}:clNext(sg,true);goNext(sg,nx);});
+  else if(c.parent)add('↩ Zurück',()=>runStep(c.parent));
+  $('#sheet').classList.add('on');flash('bad');updHud();}
+function spotGo(sg,a,b){runStep({sg,sec:secOfBar(sg,sg.events[a].bar)||songSec(sg),st:{kind:'spot',g:[a,b],label:spotLabel(sg,a,b)},kind:'spot'});}
+// das aktuelle Stück jederzeit nochmal anhören (normal oder langsam); währenddessen hört die App weg
 function clListen(spd){if(!clCtx||!events.length)return;const c=clCtx,wasRun=running&&!paused;if(wasRun)start();
-  const d=previewEvs(events,spd)*1000+350;deafUntil(d);subtitle('🔊 '+stepLabel(c.L[c.i])+(spd<.7?' · langsam':''));
+  const st=c.st,s=st.kind==='tempo'||st.kind==='slow'?Math.min(spd,st.tempo):spd,d=previewEvs(events,s)*1000+350;deaf(d);subtitle('🔊 '+stepLabel(st,c.sec,c.sg)+(spd<.7?' · langsam':''));
   clearTimeout(clListen.t);clListen.t=setTimeout(()=>{if(clCtx!==c)return;subtitle('');clearHeard();if(wasRun&&paused)start();},d);}
 $('#clHear').onclick=()=>clListen(.8);
 $('#clSlow').onclick=()=>clListen(.5);
-$('#clAgain').onclick=()=>{if(!clCtx)return;if(running&&!paused)start();reset();clearHeard();start();};
-// kurz vorspielen (nur Klang), damit man weiß, wie das Stück klingt
-function previewEvs(evs,spd){try{ensureAC();}catch(e){return 0;}const b0=evs[0].beat,spb=60/Math.max(40,song.bpm*spd),t0=ac.currentTime+.15;let end=0;
-  evs.forEach(e=>{const w=t0+(e.beat-b0)*spb;if(e.mute||(e.alts&&e.alts.length>=2))strumEv(e,w);else noteAt(e.midi,w,.7);end=Math.max(end,(e.beat-b0+Math.min(e.dur||1,1.5))*spb);});
-  return end+.25;}
-function clGo(sg,sec,i){if(running&&!paused)start();
-  if(!song||song.id!==sg.id)openSongRaw(sg.id);
-  const L=ladder(sec.n,chunkK());i=Math.max(0,Math.min(L.length-1,i));
-  $('#barFrom').value=sec.from+1;$('#barTo').value=sec.to+1;$('#songLoop').checked=false;$('#spd').value='1';pract='all';
-  const st=L[i];
-  if(!micOn&&!st.tempo){toggleMic();}
-  applySong();   // setzt Taktbereich, Tempo und reset()
-  if(st.tempo){songSpeed=st.tempo;setBpm(song.bpm*st.tempo);setMode('tempo');}
-  else{const all=secEv(song,sec);events=all.slice(st.from,st.to+1).map(e=>({...e,state:'pending',wrong:0,rt:0,off:null}));setMode('wait');}
-  reset();clCtx={sg,sec,L,i,ok:0,need:st.tempo?1:2};show('play');updHud();
-  // neues Stück: erst anhören, dann geht es los
-  const c=clCtx;
-  if(!st.tempo&&store.get('gt-prev',true)){const d=previewEvs(events,.8);deafUntil(d*1000+250);subtitle('🔊 Hör zu: '+stepLabel(st));setTimeout(()=>{if(clCtx===c&&!running){clearHeard();subtitle('Jetzt du – ich warte auf jeden Ton');setTimeout(()=>{if(clCtx===c)subtitle('');},1800);start();}},d*1000+250);}
-  else{subtitle(st.tempo?'Im Tempo: einfach durchspielen, Fehler sind okay – 85 % reichen':'');setTimeout(()=>{if(clCtx===c&&!st.tempo)subtitle('');},2500);if(!st.tempo)start();}}
-// Ende eines Durchgangs im Stück-für-Stück-Modus
-function clFinish(){const c=clCtx,st=c.L[c.i],n=events.length;
-  const hit=events.filter(e=>e.state==='hit').length,wr=events.filter(e=>e.wrong).length;
-  const clean=st.tempo?n&&hit/n>=.85:hit===n&&wr===0;
-  c.ok=clean?c.ok+1:0;running=false;paused=false;keepAwake(false);$('#startBtn').textContent='▶ Start';
-  if(c.ok<c.need){finished=false;
-    subtitle(clean?'✓ Sauber! Noch '+(c.need-c.ok)+'× – gleich nochmal':st.tempo?Math.round(hit/n*100)+' % – nochmal, 85 % reichen':'Fast! '+(wr?wr+' Fehlgriff'+(wr>1?'e':''):'')+' – nochmal von vorn');
-    setTimeout(()=>{if(clCtx===c&&!running){subtitle('');reset();start();}},1500);updHud();return true;}
-  finished=true;if(st.tempo)try{recordSongRun();}catch(e){}clSave(c.sg,c.sec,c.i+1);subtitle('');
-  const last=c.i+1>=c.L.length,btns=$('#shBtns');btns.innerHTML='';
-  const add=(t,fn,pri)=>{const b=document.createElement('button');b.className='chip'+(pri?' pri':'');b.textContent=t;b.onclick=fn;btns.appendChild(b);};
-  $('#shRes').textContent=last?'🎉':'✓ Sitzt!';$('#shRes').style.color='var(--green)';
-  if(!last){$('#shMsg').textContent='Schritt '+(c.i+1)+' von '+c.L.length+' geschafft';$('#shDet').textContent='Als Nächstes: '+stepLabel(c.L[c.i+1]);
-    add('Weiter ▶',()=>{$('#sheet').classList.remove('on');clGo(c.sg,c.sec,c.i+1);},true);}
-  else{const nx=clNext(c.sg);$('#shMsg').textContent='„'+c.sec.name+'“ kannst du jetzt!';$('#shDet').textContent=nx?'Als Nächstes: '+nx.sec.name:'Alle Teile gelernt – spiel den ganzen Song.';
-    if(nx)add('Weiter: '+nx.sec.name+' ▶',()=>{$('#sheet').classList.remove('on');clGo(c.sg,nx.sec,nx.i);},true);
-    else add('🎸 Ganzer Song',()=>{$('#sheet').classList.remove('on');playWhole(c.sg);},true);}
-  add('Nochmal',()=>{$('#sheet').classList.remove('on');clGo(c.sg,c.sec,c.i);});
-  add('Übersicht',()=>{$('#sheet').classList.remove('on');openSongPage(c.sg.id);});
-  $('#sheet').classList.add('on');flash('good');updHud();return true;}
-function playWhole(sg){clCtx=null;openSongRaw(sg.id);$('#barFrom').value=1;$('#barTo').value=sg.bars.length;$('#spd').value='1';setMode(micOn?'tempo':'tempo');applySong();show('play');}
-function listenSec(sg,sec){clCtx=null;openSongRaw(sg.id);if(sec){$('#barFrom').value=sec.from+1;$('#barTo').value=sec.to+1;}$('#spd').value='1';applySong();show('play');runDemo('listen');}
+$('#clAgain').onclick=()=>{if(!clCtx)return;const c=clCtx;if(running&&!paused)start();clearTimeout(clT);c.ok=0;reset();clearHeard();stepIntro(c,false);};
+function playWhole(sg){clCtx=null;openSongRaw(sg.id);$('#barFrom').value=1;$('#barTo').value=sg.bars.length;$('#spd').value='1';setMode('tempo');applySong();show('play');}
+let lsCtx=null;
+function listenSec(sg,sec){lsCtx={sg,sec};clCtx=null;openSongRaw(sg.id);if(sec){$('#barFrom').value=sec.from+1;$('#barTo').value=sec.to+1;}$('#spd').value='1';applySong();show('play');runDemo('listen');}
+function playSec(sg,sec,spd,loop){clCtx=null;openSongRaw(sg.id);$('#barFrom').value=sec.from+1;$('#barTo').value=sec.to+1;$('#spd').value=String(spd);$('#songLoop').checked=!!loop;setMode('tempo');applySong();show('play');}
+// Mitspielen zum Original (YouTube): Teil im Tempo, Video läuft synchron mit
+function withOriginal(sg,sec){const L=sec&&!sec.song?secL(sg,sec):null,at=L?clProg(sg,sec,L):0;
+  const spd=!sec||sec.song?1:at>=L.length?1:at>=L.core?.75:.5;
+  playSec(sg,sec||songSec(sg),spd,!!sec&&!sec.song);
+  if(!sg.yt){document.body.classList.add('opts');$('#optBtn').classList.add('pri');ytPanel=false;$('#ytBtn').click();
+    subtitle('YouTube-Link einfügen → OK. Dann beim 1. Takt im Video „Jetzt = Takt 1“ tippen');setTimeout(()=>subtitle(''),6000);}
+  else{subtitle('🎧 Mit Kopfhörern hört die App das Video nicht mit · Tempo '+Math.round(spd*100)+' %');setTimeout(()=>subtitle(''),4000);}
+  updHud();}
+
+// ---------- Übungszeit je Song ----------
+let tlN=0;setInterval(()=>{if(running&&!paused&&src==='song'&&song&&!demo){bump(song,'tl',1);if(++tlN%20===0){
+  const keep=new Set(dayKeys(70));['tl','sl'].forEach(f=>{const o=song[f];if(o)for(const k in o)if(!keep.has(k))delete o[k];});saveSongs();}}},1000);
+function statLine(sg){const t=(sg.tl||{})[today()]||0,w=weekSum(sg,'tl'),s=weekSum(sg,'sl'),st=songStreak(sg),p=[];
+  if(t>=60)p.push('Heute '+fmtM(t)+' Min');if(w>=60)p.push('Woche '+fmtM(w)+' Min');if(s)p.push(s+' Schritt'+(s>1?'e':'')+' diese Woche');if(st>=2)p.push('🔥 '+st+' Tage');
+  return p.join(' · ');}
 
 // ---------- Song-Seite ----------
-function openSongPage(id){const sg=songs.find(q=>q.id===id);if(!sg)return;store.set('gt-lastSong',id);ensureSecs(sg).then(()=>{if(view==='song')renderSongPage(sg);});
-  if(running&&!paused)start();clCtx=null;spId=id;renderSongPage(sg);show('song');}
-let spId=null;
-function renderSongPage(sg){const P=$('#spPad');P.innerHTML='';const ms=songMastery(sg),secs=songSecs(sg),K=chunkK();
+let spId=null,spOpen={};
+function openSongPage(id){const sg=songs.find(q=>q.id===id);if(!sg)return;store.set('gt-lastSong',id);
+  ensureSecs(sg).then(()=>{if(view==='song'&&spId===id)renderSongPage(sg);});
+  if(demo)stopDemo();if(running&&!paused)start();clearTimeout(clT);clearTimeout(clAutoT);gv=null;clCtx=null;$('#sheet').classList.remove('on');subtitle('');
+  if(spId!==id)spOpen={};spId=id;renderSongPage(sg);show('song');window.scrollTo(0,0);}
+function chip(t,fn,cls){const b=document.createElement('button');b.className='chip'+(cls?' '+cls:'');b.textContent=t;b.onclick=fn;return b;}
+function renderSongPage(sg){const P=$('#spPad');P.innerHTML='';const secs=songSecs(sg),K=chunkK(),lp=learnPct(sg),sl=secsLearned(sg);
   const h=document.createElement('div');h.className='spHead';
-  h.innerHTML='<button class="back" id="spBack">‹ Songs</button><div class="spT"><div><b></b><small></small></div>'+ring(ms.pct)+'</div>';
-  h.querySelector('b').textContent=sg.title;h.querySelector('small').textContent=(sg.artist?sg.artist+' · ':'')+secs.length+' Teile · '+sg.events.length+' Töne'+(sg.tuningStd?'':' · ⚠ '+tuneName(sg.tuning));
+  h.innerHTML='<button class="back" id="spBack">‹ Songs</button><div class="spT"><div><b></b><small></small><em></em></div>'+ringL(lp)+'</div>';
+  h.querySelector('b').textContent=sg.title;
+  h.querySelector('small').textContent=(sg.artist?sg.artist+' · ':'')+sl.n+'/'+sl.t+' Teile gelernt'+(sg.tuningStd?'':' · ⚠ Stimmung '+tuneName(sg.tuning));
+  const stl=statLine(sg),em=h.querySelector('em');em.textContent=stl;em.style.display=stl?'':'none';
   P.appendChild(h);$('#spBack').onclick=()=>show('songs');
-  // Weiter-Knopf
   const nx=clNext(sg),go=document.createElement('button');go.className='btn pri spGo';
-  go.innerHTML=nx?'▶ Weiter lernen<small></small>':'🎸 Ganzen Song spielen<small></small>';
-  go.querySelector('small').textContent=nx?nx.sec.name+' · '+stepLabel(nx.L[nx.i])+' (Schritt '+(nx.i+1)+'/'+nx.L.length+')':'Alle Teile gelernt';
-  go.onclick=()=>nx?clGo(sg,nx.sec,nx.i):playWhole(sg);P.appendChild(go);
-  // Stückgröße
-  const kz=document.createElement('div');kz.className='spK';kz.innerHTML='<span>Stückgröße</span>';
-  [3,4,6,8].forEach(k=>{const b=document.createElement('button');b.className='chip'+(k===K?' on':'');b.textContent=k+' Töne';b.onclick=()=>{store.set('gt-chunk',k);renderSongPage(sg);};kz.appendChild(b);});
-  const pv=document.createElement('label');pv.className='spPv';pv.innerHTML='<input type="checkbox"> Stück vorher vorspielen';const cb=pv.querySelector('input');cb.checked=store.get('gt-prev',true);cb.onchange=()=>store.set('gt-prev',cb.checked);
-  kz.appendChild(pv);P.appendChild(kz);
-  const sec=document.createElement('div');sec.className='sec';sec.textContent='Teile – einzeln antippen';P.appendChild(sec);
+  go.innerHTML=(nx?(nx.review?'▶ Los: erst wiederholen':'▶ Weiter lernen'):'🎸 Ganzen Song spielen')+'<small></small>';
+  go.querySelector('small').textContent=nx?(nx.review?nx.sec.name+' aus dem Kopf (ca. 1 Min) · danach geht’s weiter':nextLabel(sg,nx)):'Alle Teile gelernt';
+  go.onclick=()=>goNext(sg,nx);P.appendChild(go);
+  if(nx&&nx.review){const sk=document.createElement('button');sk.className='spSkip';sk.textContent='Wiederholung heute überspringen';
+    sk.onclick=()=>{sg.rvDay=today();saveSongs();renderSongPage(sg);};P.appendChild(sk);}
+  // Problemstellen
+  const sp=probSpots(sg);
+  if(sp.length){const s=document.createElement('div');s.className='sec';s.textContent='🎯 Deine Problemstellen';P.appendChild(s);
+    const box=document.createElement('div');box.className='spProb';
+    sp.forEach(p=>box.appendChild(chip(spotLabel(sg,p.a,p.b),()=>spotGo(sg,p.a,p.b))));
+    const x=document.createElement('small');x.textContent='Hier hakt es öfter. Antippen = nur diese Stelle üben, bis sie 3× sitzt.';box.appendChild(x);P.appendChild(box);}
+  // Teile
+  const sh=document.createElement('div');sh.className='sec';sh.textContent='Teile – einzeln antippen';P.appendChild(sh);
   for(const s of secs){const d=document.createElement('div');d.className='lp spSec';
-    if(!s.n){d.innerHTML='<h4></h4><div class="chs">keine Töne (Pause)</div>';d.querySelector('h4').textContent=s.name;P.appendChild(d);continue;}
-    const L=ladder(s.n,K),at=clProg(sg,s),pct=Math.round(at/L.length*100),chs=(()=>{try{const se=secEv(sg,s);if(!se.some(e=>e.alts&&e.alts.length>=2))return [];const seq=[];chordTrack(secEv(sg,s),sg.bars).forEach(x=>{if(seq[seq.length-1]!==x.disp)seq.push(x.disp);});return seq;}catch(e){return [];}})();
-    d.innerHTML='<h4><span></span><i></i></h4><div class="chs"></div><div class="pbar"><div></div></div><div class="steps"></div>';
-    d.querySelector('h4 span').textContent=s.name;d.querySelector('h4 i').textContent=at>=L.length?'✓ gelernt':at?at+'/'+L.length+' Schritte':'';
-    d.querySelector('.chs').textContent='Takt '+(s.from+1)+'–'+(s.to+1)+' · '+s.n+' Töne'+(chs.length?' · '+chs.slice(0,6).join(' – ')+(chs.length>6?' …':''):'')+(s.rep?' · wie „'+s.rep+'“':'');
+    if(!s.n){d.innerHTML='<h4><span></span></h4><div class="chs">keine Töne (Pause)</div>';d.querySelector('h4 span').textContent=s.name;d.style.opacity=.6;P.appendChild(d);continue;}
+    const L=secL(sg,s),at=clProg(sg,s,L),pct=Math.round(Math.min(at,L.core)/L.core*100),u=unitOf(s,sg);
+    let chs=[];try{if(s.ix.some(j=>isChEv(sg.events[j]))){const seq=[];chordTrack(s.ix.map(j=>sg.events[j]),sg.bars).forEach(x=>{if(seq[seq.length-1]!==x.disp)seq.push(x.disp);});chs=seq;}}catch(e){}
+    const isNext=nx&&!nx.review&&nx.sec.key===s.key&&!s.rep;
+    d.innerHTML='<h4><span></span><i></i></h4><div class="chs"></div><div class="pbar"><div></div></div><div class="steps"></div><div class="stepList"></div>';
+    if(isNext)d.classList.add('cur');
+    d.querySelector('h4 span').textContent=s.name;
+    const st=d.querySelector('h4 i');st.textContent=(at>=L.length?'✓ fertig':at>=L.core?'✓ gelernt':at?at+'/'+L.core:'Schritte')+' ▾';st.classList.toggle('ok',at>=L.core);
+    d.querySelector('.chs').textContent='Takt '+(s.from+1)+'–'+(s.to+1)+' · '+s.n+' '+u+(chs.length?' · '+chs.slice(0,6).join(' – ')+(chs.length>6?' …':''):'')+(s.rep?' · wie „'+s.rep+'“':'');
     d.querySelector('.pbar div').style.width=pct+'%';
-    const st=d.querySelector('.steps'),add=(t,fn,pri)=>{const b=document.createElement('button');b.className='chip'+(pri?' pri':'');b.textContent=t;b.onclick=fn;st.appendChild(b);};
-    add(at>=L.length?'🧩 Wiederholen':at?'🧩 Weiter ('+(at+1)+'/'+L.length+')':'🧩 Stück für Stück',()=>clGo(sg,s,at>=L.length?0:at),!s.rep&&at<L.length);
+    const stp=d.querySelector('.steps'),add=(t,fn,cls)=>stp.appendChild(chip(t,fn,cls));
+    add(at>=L.length?'🧩 Nochmal üben':at>=L.core?'🧩 Tempo 80 %':at?'🧩 Weiter ('+(at+1)+'/'+L.core+')':'🧩 Stück für Stück',()=>clGo(sg,s,at>=L.length?0:at,L),!s.rep&&at<L.core?'pri':'');
     add('🔊 Anhören',()=>listenSec(sg,s));
-    add('🎸 Ganz',()=>{clCtx=null;openSongRaw(sg.id);$('#barFrom').value=s.from+1;$('#barTo').value=s.to+1;$('#spd').value='0.75';$('#songLoop').checked=true;setMode(micOn?'tempo':'tempo');applySong();show('play');});
-    if(at){const r=document.createElement('button');r.className='chip';r.textContent='↺';r.title='Fortschritt dieses Teils zurücksetzen';r.onclick=()=>{if(sg.cl)delete sg.cl[s.key];saveSongs();renderSongPage(sg);};st.appendChild(r);}
+    add('🎸 Im Tempo',()=>playSec(sg,s,at>=L.length?1:.75,true));
+    if(sg.yt)add('🎬 Original',()=>withOriginal(sg,s));
+    // alle Schritte des Teils zum direkten Anspringen
+    const list=d.querySelector('.stepList');
+    const fill=()=>{list.innerHTML='';L.forEach((x,j)=>{const b=chip((j+1)+'. '+stepLabel(x,s,sg),()=>clGo(sg,s,j,L),j<at?'done':j===at?'pri':'');list.appendChild(b);});
+      if(at){list.appendChild(chip('↺ Fortschritt dieses Teils zurücksetzen',()=>{if(sg.cl)delete sg.cl[s.key];saveSongs();renderSongPage(sg);},'rst'));}};
+    if(spOpen[s.key]){fill();list.classList.add('on');}
+    st.onclick=()=>{spOpen[s.key]=!spOpen[s.key];if(spOpen[s.key])fill();list.classList.toggle('on',!!spOpen[s.key]);};
     P.appendChild(d);}
+  // Ganzer Song
   const w=document.createElement('div');w.className='sec';w.textContent='Ganzer Song';P.appendChild(w);
-  const wr=document.createElement('div');wr.className='chips';wr.style.justifyContent='flex-start';
-  [['🔊 Anhören',()=>listenSec(sg,null)],['🎸 Spielen',()=>playWhole(sg)],['🎛 Mehr (Tempo, Leichter, YouTube)',()=>{clCtx=null;openSongRaw(sg.id);}]].forEach(([t,f])=>{const b=document.createElement('button');b.className='chip';b.textContent=t;b.onclick=f;wr.appendChild(b);});
-  P.appendChild(wr);}
+  const S=songSec(sg),SL=songLadder(sg),sat=clProg(sg,S,SL);
+  const wd=document.createElement('div');wd.className='lp spSec';wd.innerHTML='<div class="chs"></div><div class="steps"></div>';
+  wd.querySelector('.chs').textContent=sat>=SL.length?'✓ Im Originaltempo geschafft':sl.n<sl.t?'Wenn alle Teile sitzen: am Stück, dann im Tempo bis 100 %':'Jetzt alles zusammen: '+SL.map(x=>stepLabel(x,S,sg).replace('Ganzer Song ','').replace('Ganzer Song','')).join(' → ');
+  const ws=wd.querySelector('.steps');
+  ws.appendChild(chip('🔊 Anhören',()=>listenSec(sg,null)));
+  ws.appendChild(chip('🎸 Spielen',()=>playWhole(sg)));
+  ws.appendChild(chip(sg.yt?'🎬 Mit Original':'🎬 Original verknüpfen',()=>withOriginal(sg,null)));
+  if(sl.n===sl.t&&sat<SL.length)ws.prepend(chip('🧩 '+stepLabel(SL[sat],S,sg),()=>clGo(sg,S,sat,SL),'pri'));
+  P.appendChild(wd);
+  // Einstellungen
+  const e=document.createElement('div');e.className='sec';e.textContent='Einstellungen';P.appendChild(e);
+  const kz=document.createElement('div');kz.className='card spSet';
+  const r1=document.createElement('div');r1.className='spK';r1.innerHTML='<span>Stückgröße</span>';
+  [3,4,6,8].forEach(k=>r1.appendChild(chip(k+' '+'Töne',()=>{store.set('gt-chunk',k);renderSongPage(sg);},k===K?'on':'')));kz.appendChild(r1);
+  const tg=(lbl,key,def)=>{const l=document.createElement('label');l.className='spPv';l.innerHTML='<input type="checkbox"> ';l.appendChild(document.createTextNode(lbl));const cb=l.querySelector('input');cb.checked=store.get(key,def);cb.onchange=()=>store.set(key,cb.checked);kz.appendChild(l);};
+  tg('Neues Stück vorher vorspielen','gt-prev',true);tg('Nach einem Schritt automatisch weiter','gt-auto',true);
+  const more=document.createElement('div');more.className='spK';more.appendChild(chip('🎛 Mehr: Spur, Leichter, Tempo, YouTube',()=>{clCtx=null;openSongRaw(sg.id);document.body.classList.add('opts');$('#optBtn').classList.add('pri');updHud();}));kz.appendChild(more);
+  P.appendChild(kz);}
 
 // Song antippen → Song-Seite statt direkt losspielen
 const openSongRaw=openSong;
 openSong=function(id){if(!extras()){openSongPage(id);return;}return openSongRaw(id);};
-// beim Verlassen des Stück-Modus aufräumen
-{const a0=applySong;applySong=function(){a0();};}
 ['#barFrom','#barTo','#spd'].forEach(k=>{const o=$(k).onchange;$(k).onchange=()=>{clCtx=null;o&&o();};});
 {const sp0=setPract;setPract=function(p){clCtx=null;sp0(p);};}
-{const f0=finish;finish=function(){if(clCtx&&src==='song'&&!demo&&clFinish())return;return f0();};}
-// Kopfzeile im Stück-Modus
-{const u1=updHud;updHud=function(){u1();const bl=$('#backLib');if(src==='song'&&bl){
-  if(clCtx){const st=clCtx.L[clCtx.i];bl.textContent='‹ '+clCtx.sec.name+' · '+(clCtx.i+1)+'/'+clCtx.L.length+(clCtx.need>1?' · ✓ '+clCtx.ok+'/'+clCtx.need:'');}
-  bl.onclick=()=>{if(running&&!paused)start();song&&!extras()?openSongPage(song.id):show('songs');};}
+{const y0=ytActive;ytActive=function(){return !isCl()&&y0();};}
+{const f0=finish;finish=function(){if(src==='song'&&!demo&&isCl()&&clFinish())return;
+  if(demo&&src==='song'&&!extras()&&lsCtx&&song===lsCtx.sg){const r=f0(),L=lsCtx,add=sheetBtns();lsCtx=null;
+    $('#shRes').textContent='🎧';$('#shMsg').textContent=L.sec?'Das war „'+L.sec.name+'“.':'Das war der ganze Song.';$('#shDet').textContent='Jetzt du – Stück für Stück geht es am leichtesten.';
+    if(L.sec&&L.sec.n){const SL=secL(L.sg,L.sec),at=clProg(L.sg,L.sec,SL);add('🧩 '+(at&&at<SL.length?'Weiter lernen':'Stück für Stück'),()=>clGo(L.sg,L.sec,at>=SL.length?0:at,SL),true);}
+    else{const nx=clNext(L.sg);add('▶ Weiter lernen',()=>goNext(L.sg,nx),true);}
+    add('🔊 Nochmal',()=>listenSec(L.sg,L.sec));add('🐢 Langsam',()=>{listenSec(L.sg,L.sec);});add('Übersicht',()=>openSongPage(L.sg.id));
+    $('#shBtns').lastChild.previousSibling.onclick=()=>{$('#sheet').classList.remove('on');lsCtx={sg:L.sg,sec:L.sec};runDemo('slow');};
+    return r;}
+  if(src==='song'&&!demo&&song){try{trackMiss(song,events,mode);if(song.lastDay!==today()){song.prevDay=song.lastDay||null;song.lastDay=today();}}catch(e){}}
+  return f0();};}
+{const u1=updHud;updHud=function(){u1();const cl=isCl(),bl=$('#backLib');
+  if(src==='song'&&bl){if(cl)bl.textContent='‹ '+clCtx.sec.name;bl.onclick=()=>{if(running&&!paused)start();song&&!extras()?openSongPage(song.id):show('songs');};}
   $('#learnBtn').textContent=extras()?'🎓 Lernen':'🧩 Teile';
-  // im Stück-Modus nur das Nötige zeigen
-  const cl=!!(clCtx&&src==='song');$('#songRow').style.display=cl?'none':'';$('#practRow').style.display=cl?'none':'';$('#clRow').classList.toggle('on',cl);};}
+  $('#songRow').style.display=cl?'none':'';$('#practRow').style.display=cl?'none':'';$('#clRow').classList.toggle('on',cl);document.body.classList.toggle('clmode',cl&&view==='play');
+  if(cl){const c=clCtx,st=c.st,L=c.L;$('#clInfo').innerHTML='<b></b><span></span>';
+    $('#clInfo b').textContent=(c.kind==='ladder'&&!c.sec.song?'Schritt '+(c.i+1)+'/'+L.length+' · ':'')+stepLabel(st,c.sec,c.sg);
+    $('#clInfo span').textContent=c.need>1?'✓ '+c.ok+'/'+c.need:'';}};}
 $('#learnBtn').onclick=()=>{if(!song)return;if(extras())openLearn();else openSongPage(song.id);};
-// Vorschlag oben in der Song-Liste: Weiter lernen
-{const r0=renderSongs;renderSongs=function(){r0();if(extras())return;const tip=$('#songTip'),last=lastSong();if(!last||!last.events)return;const nx=clNext(last);
-  const card=tipCard(nx?'WEITER LERNEN':'GELERNT ✓',last.title,nx?nx.sec.name+' · '+stepLabel(nx.L[nx.i]):'Alle Teile sitzen – spiel den ganzen Song',()=>nx?clGo(last,nx.sec,nx.i):playWhole(last));
-  tip.innerHTML='';tip.appendChild(card);};}
-// Fortschritt-Seite: Coach-Teile nur mit Zusatz-Übungen
+$('#playBtn').onclick=(o=>()=>{if(isCl()){clListen(.8);return;}o&&o();})($('#playBtn').onclick);
+// Song-Liste: Lernstand statt Tempo-Bewertung, oben „Weiter lernen“
+{const r0=songRow;songRow=function(sg){const b=r0(sg);if(extras())return b;try{const lp=learnPct(sg),sl=secsLearned(sg),rg=b.querySelector('.ring');
+  if(rg)rg.outerHTML=ringL(lp);const sm=b.querySelector('small');sm.textContent=(sg.artist?sg.artist+' · ':'')+sl.n+'/'+sl.t+' Teile gelernt'+(sg.yt?' · 🎬':'')+(sg.tuningStd?'':' · ⚠ '+tuneName(sg.tuning));}catch(e){}return b;};}
+{const r0=renderSongs;renderSongs=function(){r0();if(extras())return;const tip=$('#songTip'),last=lastSong();tip.innerHTML='';if(!last||!last.events)return;const nx=clNext(last);
+  tip.appendChild(tipCard(nx?(nx.review?'WEITER LERNEN · ERST WIEDERHOLEN':'WEITER LERNEN · '+learnPct(last)+' %'):'GELERNT ✓',last.title,nx?nextLabel(last,nx):'Alle Teile sitzen – spiel den ganzen Song',()=>openSongPage(last.id)));};}
+// Fortschritt-Seite: Songs dieser Woche; Coach-Statistik nur mit Zusatz-Übungen
 {const lad=$('#ladder');if(lad){lad.classList.add('xOnly');const p=lad.previousElementSibling;if(p&&p.classList.contains('sec'))p.classList.add('xOnly');}
- const kl=$('#kLvl');if(kl&&kl.parentNode)kl.parentNode.classList.add('xOnly');}
+ const kl=$('#kLvl');if(kl&&kl.parentNode)kl.parentNode.classList.add('xOnly');
+ ['#spark','#strBars'].forEach(k=>{const c=$(k)&&$(k).closest('.card');if(c)c.classList.add('xOnly');});
+ const kp=document.querySelector('#vMe .kpis');if(kp){const d=document.createElement('div');d.id='songWeek';d.className='fOnly';kp.after(d);}}
+function renderSongWeek(){const box=$('#songWeek');if(!box)return;box.innerHTML='';
+  const act=songs.map(sg=>({sg,t:weekSum(sg,'tl'),s:weekSum(sg,'sl')})).filter(x=>x.t>=30||x.s).sort((a,b)=>b.t-a.t);
+  const c=document.createElement('div');c.className='card';c.style.marginTop='10px';
+  const tt=act.reduce((a,x)=>a+x.t,0),ts=act.reduce((a,x)=>a+x.s,0);
+  c.innerHTML='<div style="font-size:13px;color:var(--mute);margin-bottom:8px">Deine Songs – letzte 7 Tage</div><div class="kpis sw3"><div class="kpi"><b></b><small>Min. an Songs</small></div><div class="kpi"><b></b><small>Lernschritte</small></div><div class="kpi"><b></b><small>Songs geübt</small></div></div><div class="swL"></div>';
+  const bs=c.querySelectorAll('.kpi b');bs[0].textContent=fmtM(tt);bs[1].textContent=ts;bs[2].textContent=act.length;
+  const l=c.querySelector('.swL');
+  if(!act.length)l.innerHTML='<div style="color:var(--mute);font-size:14px;margin-top:8px">Noch nichts diese Woche – such dir einen Song aus und tipp auf „Weiter lernen“.</div>';
+  act.forEach(x=>{const r=document.createElement('button');r.className='swR';const lp=learnPct(x.sg),sl=secsLearned(x.sg);
+    r.innerHTML=ringL(lp)+'<span><b></b><small></small></span>';r.querySelector('b').textContent=x.sg.title;
+    r.querySelector('small').textContent=fmtM(x.t)+' Min · '+x.s+' Schritt'+(x.s===1?'':'e')+' · '+sl.n+'/'+sl.t+' Teile';r.onclick=()=>openSongPage(x.sg.id);l.appendChild(r);});
+  box.appendChild(c);}
+{const m0=renderMe;renderMe=function(){m0();try{renderSongWeek();}catch(e){}};}
 applyFocus();
 if(!extras())show('songs');
 
