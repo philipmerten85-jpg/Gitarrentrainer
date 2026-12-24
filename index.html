@@ -1327,6 +1327,7 @@ function tick(){
       const ev=now<clMute?null:events[idx];
       if(ev&&useOnset()){
         let done=false;if(now<clMute)onQ.length=0;   // App spielt gerade selbst vor
+        else if(now<clMute+1500)for(let i=onQ.length-1;i>=0;i--)if(onQ[i].weak)onQ.splice(i,1);   // Nachklang des Vorspielens ist kein Anschlag
         while(onQ.length&&!done){const r=onQ.shift();if(r.t<=lastUsedOn)continue;
           // gleicher Ton nochmal: nur ein neuer Anschlag mit etwas Abstand zählt (kein Doppel-Auslöser)
           if(lastHitPc===pc(ev.midi)&&r.t-lastUsedOn<280)continue;
@@ -2706,15 +2707,28 @@ let clCtx=null,clMute=0,clT=0,gv=null,clAutoT=0;
 const isCl=()=>!!(clCtx&&src==='song'&&song===clCtx.sg&&events===clCtx.ev0);
 function deaf(ms){clMute=performance.now()+ms;}
 function clearHeard(){onQ.length=0;onLog.length=0;lastUsedOn=performance.now();aheadT=0;wrongPend=null;}
-function previewEvs(evs,spd){try{ensureAC();}catch(e){return 0;}const b0=evs[0].beat,spb=60/Math.max(40,song.bpm*spd),t0=ac.currentTime+.15;let end=0;
-  evs.forEach(e=>{const w=t0+(e.beat-b0)*spb;if(isChEv(e))strumEv(e,w);else noteAt(e.midi,w,.7);end=Math.max(end,(e.beat-b0+Math.min(e.dur||1,1.5))*spb);});
+// Vorspielen über einen eigenen Kanal, damit es sich jederzeit abbrechen lässt (z. B. Wechsel normal → langsam);
+// mit follow läuft die Markierung auf dem Griffbrett mit dem Gespielten mit
+let pv=null;
+function stopPreview(){if(!pv)return;const p=pv;pv=null;p.timers.forEach(clearTimeout);
+  try{p.bus.gain.cancelScheduledValues(ac.currentTime);p.bus.gain.setTargetAtTime(0,ac.currentTime,.015);setTimeout(()=>{try{p.bus.disconnect();}catch(e){}},300);}catch(e){}
+  clMute=Math.max(clMute,performance.now()+350);}
+function previewEvs(evs,spd,follow){try{ensureAC();}catch(e){return 0;}stopPreview();
+  const b0=evs[0].beat,spb=60/Math.max(40,song.bpm*spd),t0=ac.currentTime+.15;let end=0;
+  const bus=ac.createGain();bus.connect(ac.destination);const dsc=Object.getOwnPropertyDescriptor(ac,'destination');let hij=false;
+  try{Object.defineProperty(ac,'destination',{get:()=>bus,configurable:true});hij=true;}catch(e){}
+  const me={bus,timers:[]};
+  try{evs.forEach((e,k)=>{const w=t0+(e.beat-b0)*spb;if(isChEv(e))strumEv(e,w);else noteAt(e.midi,w,.7);end=Math.max(end,(e.beat-b0+Math.min(e.dur||1,1.5))*spb);
+    if(follow)me.timers.push(setTimeout(()=>{if(pv!==me||events!==evs)return;idx=k;scrollBeat=e.beat;updHud();},Math.max(0,(w-ac.currentTime)*1000)));});}
+  finally{if(hij){try{if(dsc)Object.defineProperty(ac,'destination',dsc);else delete ac.destination;}catch(e){}}}
+  pv=me;me.timers.push(setTimeout(()=>{if(pv===me)pv=null;},(end+.3)*1000));
   return end+.25;}
 function stepIdx(sg,o){const st=o.st;if(st.g)return Array.from({length:st.g[1]-st.g[0]+1},(_,k)=>st.g[0]+k);
   const ix=o.sec.ix.slice(st.from,st.to+1);return st.pre?st.pre.concat(ix):ix;}
 function needOf(st,n){return st.kind==='spot'?3:['chunk','join','trans','entry'].includes(st.kind)?(n>16?1:2):1;}
 function clGo(sg,sec,i,L){L=L||secL(sg,sec);i=Math.max(0,Math.min(L.length-1,i));runStep({sg,sec,L,i,st:L[i],kind:'ladder'});}
 function runStep(o){
-  if(demo)stopDemo();if(running&&!paused)start();clearTimeout(clT);clearTimeout(clAutoT);gv=null;$('#sheet').classList.remove('on');
+  stopPreview();if(demo)stopDemo();if(running&&!paused)start();clearTimeout(clT);clearTimeout(clAutoT);gv=null;$('#sheet').classList.remove('on');
   const sg=o.sg;if(!song||song.id!==sg.id||src!=='song')openSongRaw(sg.id);
   const st=o.st,ix=stepIdx(sg,o).filter(j=>j>=0&&j<sg.events.length);if(!ix.length)return;
   const evs=ix.map(j=>({...sg.events[j],state:'pending',wrong:0,rt:0,off:null,gi:j}));
@@ -2732,8 +2746,8 @@ function stepIntro(c,first){const st=c.st;events.forEach(e=>{delete e.ht;});clea
   const later=(ms,fn)=>{clT=setTimeout(()=>{if(clCtx===c&&view==='play')fn();},ms);};
   if(st.kind==='groove'){countIn(c,first);return;}
   if(st.kind==='tempo'||st.kind==='slow'){if(first){subtitle(stepLabel(st,c.sec,c.sg)+' – Fehler sind okay, 85 % reichen');later(2600,()=>subtitle(''));}start();return;}
-  if(first&&st.kind!=='review'&&store.get('gt-prev',true)){const d=previewEvs(events,.8)*1000+300;deaf(d);subtitle('🔊 Hör zu: '+stepLabel(st,c.sec,c.sg));
-    later(d,()=>{if(running)return;clearHeard();subtitle('Jetzt du – ich warte auf jeden Ton');later(1800,()=>subtitle(''));start();});return;}
+  if(first&&st.kind!=='review'&&store.get('gt-prev',true)){const d=previewEvs(events,.8,true)*1000+300;deaf(d);subtitle('🔊 Hör zu: '+stepLabel(st,c.sec,c.sg));
+    later(d,()=>{if(running)return;reset();clearHeard();subtitle('Jetzt du – ich warte auf jeden Ton');later(1800,()=>subtitle(''));start();});return;}
   if(first&&st.kind==='review'){subtitle('🔁 Aus dem Kopf – '+stepLabel(st,c.sec,c.sg)+' (🔊 hilft, wenn du hängst)');later(3200,()=>subtitle(''));}
   else if(first&&st.kind==='spot'){subtitle('🎯 Nur diese Stelle – 3× sauber, dann geht’s zurück');later(2600,()=>subtitle(''));}
   start();}
@@ -2814,13 +2828,14 @@ function stuck(c){finished=true;subtitle('');const add=sheetBtns(),sg=c.sg,tempo
   $('#sheet').classList.add('on');flash('bad');updHud();}
 function spotGo(sg,a,b){runStep({sg,sec:secOfBar(sg,sg.events[a].bar)||songSec(sg),st:{kind:'spot',g:[a,b],label:spotLabel(sg,a,b)},kind:'spot'});}
 // das aktuelle Stück jederzeit nochmal anhören (normal oder langsam); währenddessen hört die App weg
-function clListen(spd){if(!clCtx||!events.length)return;const c=clCtx,wasRun=running&&!paused;if(wasRun)start();
-  const st=c.st,s=st.kind==='tempo'||st.kind==='slow'?Math.min(spd,st.tempo):spd,d=previewEvs(events,s)*1000+350;deaf(d);subtitle('🔊 '+stepLabel(st,c.sec,c.sg)+(spd<.7?' · langsam':''));
-  clearTimeout(clListen.t);clListen.t=setTimeout(()=>{if(clCtx!==c)return;subtitle('');clearHeard();if(wasRun&&paused&&view==='play')start();},d);}
+function clListen(spd){if(!clCtx||!events.length)return;const c=clCtx;
+  clearTimeout(clT);if(gv)gv.pre=false;reset();   // Durchgang abbrechen, Markierung an den Anfang
+  const st=c.st,s=st.kind==='tempo'||st.kind==='slow'?Math.min(spd,st.tempo):spd,d=previewEvs(events,s,true)*1000+350;deaf(d);subtitle('🔊 '+stepLabel(st,c.sec,c.sg)+(spd<.7?' · langsam':''));
+  clT=setTimeout(()=>{if(clCtx!==c||view!=='play'||running)return;reset();clearHeard();subtitle('Jetzt du – nochmal von vorn');clT=setTimeout(()=>{if(clCtx===c)subtitle('');},1600);stepIntro(c,false);},d);}
 $('#clHear').onclick=()=>clListen(.8);
-{const sb=$('#startBtn'),o=sb.onclick;sb.onclick=e=>{if(isCl()&&gv&&gv.pre){gv.pre=false;clearTimeout(clT);clearHeard();subtitle('');}if(isCl()&&!running)clearTimeout(clT);return o&&o.call(sb,e);};}
+{const sb=$('#startBtn'),o=sb.onclick;sb.onclick=e=>{if(isCl()&&gv&&gv.pre){gv.pre=false;clearTimeout(clT);clearHeard();subtitle('');}if(isCl()&&!running){clearTimeout(clT);if(pv){stopPreview();reset();clearHeard();subtitle('');}}return o&&o.call(sb,e);};}
 $('#clSlow').onclick=()=>clListen(.5);
-$('#clAgain').onclick=()=>{if(!clCtx)return;const c=clCtx;if(running&&!paused)start();clearTimeout(clT);c.ok=0;reset();clearHeard();stepIntro(c,false);};
+$('#clAgain').onclick=()=>{if(!clCtx)return;const c=clCtx;stopPreview();if(running&&!paused)start();clearTimeout(clT);c.ok=0;reset();clearHeard();stepIntro(c,false);};
 function playWhole(sg){clCtx=null;openSongRaw(sg.id);$('#barFrom').value=1;$('#barTo').value=sg.bars.length;$('#spd').value='1';setMode('tempo');applySong();show('play');}
 let lsCtx=null;
 function listenSec(sg,sec){lsCtx={sg,sec};clCtx=null;openSongRaw(sg.id);if(sec){$('#barFrom').value=sec.from+1;$('#barTo').value=sec.to+1;}$('#spd').value='1';applySong();show('play');runDemo('listen');}
@@ -2845,7 +2860,7 @@ function statLine(sg){const t=(sg.tl||{})[today()]||0,w=weekSum(sg,'tl'),s=weekS
 let spId=null,spOpen={};
 function openSongPage(id){const sg=songs.find(q=>q.id===id);if(!sg)return;store.set('gt-lastSong',id);
   ensureSecs(sg).then(()=>{if(view==='song'&&spId===id)renderSongPage(sg);});
-  if(demo)stopDemo();if(running&&!paused)start();clearTimeout(clT);clearTimeout(clAutoT);gv=null;clCtx=null;$('#sheet').classList.remove('on');subtitle('');
+  stopPreview();if(demo)stopDemo();if(running&&!paused)start();clearTimeout(clT);clearTimeout(clAutoT);gv=null;clCtx=null;$('#sheet').classList.remove('on');subtitle('');
   if(spId!==id)spOpen={};spId=id;renderSongPage(sg);show('song');window.scrollTo(0,0);}
 function chip(t,fn,cls){const b=document.createElement('button');b.className='chip'+(cls?' '+cls:'');b.textContent=t;b.onclick=fn;return b;}
 function renderSongPage(sg){const P=$('#spPad');P.innerHTML='';const secs=songSecs(sg),K=chunkK(),lp=learnPct(sg),sl=secsLearned(sg);
@@ -2940,6 +2955,7 @@ openSong=function(id){if(!extras()){openSongPage(id);return;}return openSongRaw(
     $('#clInfo span').textContent=c.need>1?'✓ '+c.ok+'/'+c.need:'';
     if(bl&&matchMedia('(max-height:460px)').matches)bl.textContent='‹ '+c.sec.name+' · '+$('#clInfo b').textContent+($('#clInfo span').textContent?' · '+$('#clInfo span').textContent:'');}};}
 addEventListener('resize',()=>{try{updHud();}catch(e){}});
+{const s0=show;show=function(v){if(v!=='play')stopPreview();return s0(v);};}
 $('#learnBtn').onclick=()=>{if(!song)return;if(extras())openLearn();else openSongPage(song.id);};
 $('#playBtn').onclick=(o=>()=>{if(isCl()){clListen(.8);return;}o&&o();})($('#playBtn').onclick);
 // Song-Liste: Lernstand statt Tempo-Bewertung, oben „Weiter lernen“
