@@ -69,7 +69,7 @@ body.focus #nav [data-v=coach],body.focus #nav [data-v=lib],body.focus #todayBar
 /* nichts zusammenquetschen: lieber scrollen, die Start-Leiste bleibt unten fest */
 #vPlay>*{flex-shrink:0}
 #vPlay{padding-bottom:4px;scroll-padding-bottom:90px}
-.songCtl #ytRow{display:none}body.opts .songCtl #ytRow{display:flex}
+.songCtl #ytRow{display:none}body.opts .songCtl #ytRow{display:flex}body:not(.opts) #ytRow #trk,body:not(.opts) #ytRow #simpBtn{display:none}
 @media (max-height:700px){#vPlay>.stage{min-height:185px}#vPlay>#fret{height:72px;margin-top:4px}}
 @media (max-width:380px){#demoBtn .lbl{display:none}}
 @media (max-height:640px){body.clmode #vPlay>#fret{display:none}}
@@ -1557,7 +1557,7 @@ function updHud(){
   $('#practRow').classList.toggle('on',src!=='coach');$('#learnBtn').style.display=$('#optBtn').style.display=src==='song'?'':'none';
   document.querySelectorAll('#practSeg button').forEach(b=>{b.classList.toggle('on',b.dataset.p===pract);if(b.dataset.p==='chords')b.style.display=chordSegs.length||(baseEv||[]).some(e=>e.alts&&e.alts.length>=2)?'':'none';});
   const seg=$('#modeSeg'),slot=src==='song'?$('#songRow'):$('#freeCtl');if(seg.parentNode!==slot)slot.prepend(seg);
-  $('#songHint').style.display=running&&!paused?'none':'flex';$('#ytRow').style.display=running&&!paused||!document.body.classList.contains('opts')?'none':'flex';
+  $('#songHint').style.display=running&&!paused?'none':'flex';$('#ytRow').style.display=running&&!paused||!(document.body.classList.contains('opts')||(src==='song'&&song&&song.yt))?'none':'flex';
   if(running&&!paused){$('#ytIn').style.display='none';}if(typeof updYtUI==='function'&&src==='song')updYtUI();
   fv.style.display=src==='song'&&!chordSegs.length?'none':'';
   if(src!=='song'&&yt&&ytOK)try{yt.pauseVideo();}catch(e){}
@@ -2125,7 +2125,7 @@ function updYtUI(){const has=song&&song.yt;$('#ytSync').style.display=has&&ytPan
   {const on=!!(has&&running&&!paused&&ytActive());document.body.classList.toggle('ytrun',on);$('#ytEins').style.display=on?'':'none';$('#skipBtn').style.display=on?'none':'';}
   if(has){const n=(song.yt.an||[]).length,r=running&&!paused;$('#ytBpm').textContent=ytVb().toFixed(1).replace('.',',')+(n>=2?' ✓':'');
     $('#ytNow').textContent=r?'📍 Jetzt ist eine „1“':'📍 Jetzt = Takt '+(songFrom+1);
-    $('#ytAnc').textContent=r?'Tippe genau auf den Taktanfang, wenn es auseinanderläuft':n>=2?n+' Abgleichpunkte – Tempo wird automatisch angepasst':n===1?'Tipp: Später im Song noch einmal auf „1“ tippen – dann passt die App das Tempo ans Video an':'Video starten und beim Einsatz von Takt '+(songFrom+1)+' tippen';}$('#ytBtn').textContent=has?(ytPanel?'🎬 Video ▴':'🎬 Video'):'▶ YouTube';
+    $('#ytAnc').textContent=r?'Tippe genau auf den Taktanfang, wenn es auseinanderläuft':n>=2?n+' Abgleichpunkte – Tempo wird automatisch angepasst':n===1?'Tipp: Später im Song noch einmal auf „1“ tippen – dann passt die App das Tempo ans Video an':'Video starten und beim Einsatz von Takt '+(songFrom+1)+' tippen';}$('#ytBtn').textContent=has?(ytPanel?'🎬 Video-Abgleich ▴':'🎬 Video-Abgleich ▾'):'▶ YouTube';
   if(has)$('#ytOff').textContent=(song.yt.off>=0?'':'−')+Math.abs(song.yt.off).toFixed(2).replace('.',',')+' s';}
 async function setupYT(){
   updYtUI();const w=$('#ytWrap');
