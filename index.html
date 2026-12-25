@@ -1272,16 +1272,29 @@ let ytWait=null;
 // Werbung: anderes Video (ID) oder andere Länge als das Hauptvideo
 function ytAd(){try{const d=yt.getVideoData&&yt.getVideoData();if(d&&d.video_id&&song&&song.yt&&d.video_id!==song.yt.id)return true;
   const L=yt.getDuration&&yt.getDuration();if(yt._dur>0&&L>0&&Math.abs(L-yt._dur)>1.5)return true;}catch(e){}return false;}
-function videoTime(){const now=performance.now(),st=yt.getPlayerState(),ad=ytAd();
-  if(!ad){const v=yt.getCurrentTime();if(v!==vtLast){const moved=vtLast>=0&&Math.abs(v-vtLast)<5;vtLast=v;vtT=now;if(ytWait&&moved)ytMoved(v,now);}}
-  const stuck=ad||st!==1||now-vtT>450;
-  if(ytWait&&running&&!paused){if(stuck){if(!ytWait.since)ytWait.since=now;if(now-ytWait.since>1200&&!ytWait.shown){ytWait.shown=true;subtitle(ad?'📺 Werbung läuft – die Tabs warten':'⏳ Video hält an (Werbung oder Laden) – die Tabs warten');}}
-    else ytWait.since=0;}
-  if(vtLast<0)return ytWait?ytWait.target:0;
-  return st===1&&!ad?vtLast+Math.min(now-vtT,450)/1000*songSpeed:vtLast;}
-function ytMoved(v,now){const w=ytWait;
-  if(!w.ok){if(v<w.target-1.5||v>w.target+6){if(now-w.seekT>1500){w.seekT=now;try{yt.seekTo(w.target,true);yt.playVideo();}catch(e){}vtLast=-1;}return;}w.ok=true;}
-  if(w.shown){w.shown=false;subtitle('');}}
+// Videozeit wird nur angenommen, wenn sie nachweislich das Hauptvideo an der richtigen Stelle ist:
+// Zustand „spielt“, keine Werbung erkannt, Zeit läuft gleichmäßig weiter (kein Sprung) und liegt beim Start
+// am Ziel. Alles andere (Werbung mit eigener Zeit, Laden, Pause) → die Tabs bleiben stehen.
+let vtCache=0,vtCacheT=-1,adCache=false,adCacheT=0;
+function videoTime(){const now=performance.now();if(now-vtCacheT<12)return vtCache;vtCacheT=now;
+  let st=-1,v=0;try{st=yt.getPlayerState();v=+yt.getCurrentTime()||0;}catch(e){}
+  if(now-adCacheT>250){adCacheT=now;adCache=ytAd();}
+  const w=ytWait;if(!w)return vtCache=v;
+  const reseek=gap=>{if(now-w.seekT<gap)return;w.seekT=now;try{yt.seekTo(w.target,true);yt.playVideo();}catch(e){}w.raw=-1;w.seen=false;};
+  let valid=false;
+  if(st===1&&!adCache){
+    if(w.prevSt!==1)w.rawT=now;          // nach Pause/Laden neu ansetzen, ohne als Sprung zu werten
+    if(v!==w.raw){const jump=w.raw>=0&&Math.abs((v-w.raw)-(now-w.rawT)/1000*songSpeed)>1.5;w.raw=v;w.rawT=now;
+      const inR=v>=w.target-1.5&&v<=w.target+6;
+      if(!w.ok){if(!inR){reseek(2500);}else if(w.seen&&!jump){w.ok=true;}else w.seen=true;}
+      else if(jump){w.ok=false;w.target=w.goodV;w.seen=false;reseek(2500);}   // Sprung: Werbung mittendrin o. Ä.
+      if(w.ok){w.goodV=v;w.goodT=now;}}
+    valid=w.ok&&now-w.goodT<=450;}
+  w.prevSt=st;
+  if(valid)w.out=w.goodV+(now-w.goodT)/1000*songSpeed;
+  if(running&&!paused){if(!valid){if(!w.since)w.since=now;if(now-w.since>1200&&!w.shown){w.shown=true;subtitle(adCache?'📺 Werbung läuft – die Tabs warten':'⏳ Video hält an (Werbung oder Laden) – die Tabs warten');}}
+    else{w.since=0;if(w.shown){w.shown=false;subtitle('');}}}
+  return vtCache=w.out;}
 function ytVb(){return song.yt.vb||song.bpm;}
 function ytAn(){return (song.yt.an||[]).slice().sort((a,b)=>a.b-b.b);}
 // Videozeit → Schlag: zwischen Abgleichpunkten stückweise, außerhalb über Versatz/Video-Tempo
@@ -1308,7 +1321,7 @@ function start(){
   if(finished){if(src==='coach')newCoachRound();else reset();}
   if(!running){running=true;paused=false;keepAwake(true);
     if(mode==='tempo'){t0=performance.now();lastClickBeat=Math.floor(baseBeat)-LEAD-1;
-      if(ytActive()){const tg=Math.max(0,b2v(baseBeat)-2.5);ytWait={target:tg,ok:false,seekT:performance.now(),since:0,shown:false};try{yt.setPlaybackRate(songSpeed);yt.seekTo(tg,true);yt.playVideo();vtLast=-1;}catch(e){}}}
+      if(ytActive()){const tg=Math.max(0,b2v(baseBeat)-2.5);ytWait={target:tg,ok:false,seekT:performance.now(),since:0,shown:false,raw:-1,rawT:0,prevSt:-9,seen:false,goodV:tg,goodT:0,out:tg};vtCacheT=-1;try{yt.setPlaybackRate(songSpeed);yt.seekTo(tg,true);yt.playVideo();vtLast=-1;}catch(e){}}}
     else{curStart=performance.now();if(curFree&&curFree.omc&&src==='free'&&!omcT)omcT=performance.now();if(events[idx]&&$('#autoPlay').checked)pluck(events[idx].midi);}
     $('#startBtn').textContent='⏸ Pause';updHud();}
   else if(!paused){paused=true;pauseAt=performance.now();$('#startBtn').textContent='▶ Weiter';if(ytActive())try{yt.pauseVideo();}catch(e){}updHud();}
@@ -2137,7 +2150,7 @@ document.querySelectorAll('#ytSync [data-o]').forEach(b=>b.onclick=()=>{if(!song
 // Video-Tempo von Hand: dreht um den ersten Abgleichpunkt (der Anfang bleibt synchron), weitere Punkte fallen weg
 document.querySelectorAll('#ytSync [data-b]').forEach(b=>b.onclick=()=>{if(!song||!song.yt)return;const a=ytAn()[0],vb=Math.max(20,Math.round((ytVb()+ +b.dataset.b)*10)/10);
   song.yt.vb=vb;if(a){song.yt.an=[a];song.yt.off=r3(a.t-a.b*60/vb);}saveSongs();updYtUI();});
-$('#ytNow').onclick=()=>{if(!song||!song.yt||!yt||!ytOK)return;const r=running&&!paused,v=r?videoTime():yt.getCurrentTime();
+$('#ytNow').onclick=()=>{if(!song||!song.yt||!yt||!ytOK)return;const r=running&&!paused,v=r&&ytWait&&ytWait.ok?videoTime():yt.getCurrentTime();
   let b;if(r){const cb=v2b(v);b=song.bars.reduce((m,x)=>Math.abs(x-cb)<Math.abs(m-cb)?x:m,song.bars[0]);}else b=song.bars[songFrom];
   let an=(song.yt.an||[]).filter(a=>Math.abs(a.b-b)>.01);an.push({b,t:r3(v)});an.sort((x,y)=>x.b-y.b);
   // Punkte, die der Reihenfolge widersprechen (Video zurückgespult), verwerfen
