@@ -192,7 +192,7 @@ textarea{width:100%;min-height:160px;background:#151210;border:1px solid var(--l
 .songCtl .chip{padding:7px 11px;font-size:13px}
 #ytWrap{display:none;width:100%;max-width:420px;margin:0 auto;aspect-ratio:16/9;max-height:17vh;border-radius:12px;overflow:hidden;background:#000}
 #ytWrap iframe,#ytBox{width:100%;height:100%;border:0;display:block}
-.yin{display:flex;gap:8px}#ytSync{display:flex;flex-direction:column;gap:6px}body.ytrun #ytSync .ysT,body.ytrun #ytSync .ysN,body.ytrun #ytSync .ysA{display:none}.ysR{flex-wrap:nowrap!important}.ysR .chip{min-height:40px;padding:6px 4px;font-variant-numeric:tabular-nums;flex:1;min-width:0;justify-content:center}.ysR .chip.pri,.ysR a.chip{flex:0 0 auto;padding:6px 12px;color:var(--text)}.ysH{display:flex;flex-direction:column;width:86px;flex:0 0 86px;line-height:1.2}.ysL{font-size:12px;color:var(--mute)}.ysV{font-family:var(--mono);color:var(--text);font-size:15px}.ysI{font-size:12px;color:var(--mute);line-height:1.3;flex:1;min-width:120px}.yin input{flex:1;min-width:0;background:#151210;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:16px;-webkit-user-select:text;user-select:text}
+.yin{display:flex;gap:8px}#ytSync{display:flex;flex-direction:column;gap:6px}body.ytrun #ytSync{display:none!important}.ysR{flex-wrap:nowrap!important}.ysR .chip{min-height:40px;padding:6px 4px;font-variant-numeric:tabular-nums;flex:1;min-width:0;justify-content:center}.ysR .chip.pri,.ysR a.chip{flex:0 0 auto;padding:6px 12px;color:var(--text)}.ysH{display:flex;flex-direction:column;width:86px;flex:0 0 86px;line-height:1.2}.ysL{font-size:12px;color:var(--mute)}.ysV{font-family:var(--mono);color:var(--text);font-size:15px}.ysI{font-size:12px;color:var(--mute);line-height:1.35;flex:1;min-width:120px}#ytMan{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--line);border-radius:12px}.ysBig{justify-content:center;min-height:48px;font-size:16px;width:100%}.ysSt{font-size:14px;color:var(--text);font-weight:700}.ysTog{flex:1!important;justify-content:center;font-size:13px}body.asrec #ytManT,body.asrec #ytLinkT,body.asrec #ytHelp{display:none}.yin input{flex:1;min-width:0;background:#151210;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:16px;-webkit-user-select:text;user-select:text}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:50;padding:0 0 var(--sb)}
 .modal.on{display:flex}
 .mbox{background:var(--bg2);border:1px solid var(--line);border-radius:18px 18px 0 0;width:100%;max-width:560px;max-height:80vh;overflow:auto;padding:16px}
@@ -317,12 +317,19 @@ nav button.on{color:var(--amber)}
         <button class="chip" id="ytBtn">▶ YouTube</button>
       </div>
       <div id="ytSync" style="display:none">
-        <div class="r ysR"><div class="ysH"><span class="ysL">Versatz</span><b id="ytOff" class="ysV">0,00 s</b></div>
-          <button class="chip" data-o="-.1">−0,1</button><button class="chip" data-o="-.01">−0,01</button><button class="chip" data-o=".01">+0,01</button><button class="chip" data-o=".1">+0,1</button></div>
-        <div class="r ysR ysT"><div class="ysH"><span class="ysL">Video-Tempo</span><b id="ytBpm" class="ysV">120,0</b></div>
-          <button class="chip" data-b="-1">−1</button><button class="chip" data-b="-.1">−0,1</button><button class="chip" data-b=".1">+0,1</button><button class="chip" data-b="1">+1</button></div>
-        <div class="r ysR ysA"><button class="chip" id="ytAuto" style="flex:1;justify-content:center">🎧 Automatisch abgleichen</button></div>
-        <div class="r ysR ysN"><button class="chip pri" id="ytNow">📍 Jetzt = Takt 1</button><span id="ytAnc" class="ysI"></span></div>
+        <div id="ytState" class="ysSt"></div>
+        <button class="chip pri ysBig" id="ytAuto">🎧 Automatisch abgleichen</button>
+        <div class="ysI" id="ytHelp">Ich spiele das Video einmal ganz ab und höre über das Mikro mit. Dabei: Ton laut, keine Kopfhörer, nicht mitspielen. Du musst sonst nichts einstellen.</div>
+        <div class="r ysR"><button class="chip ysTog" id="ytManT">✋ Von Hand ▾</button><button class="chip ysTog" id="ytLinkT">🔗 Anderes Video ▾</button></div>
+        <div id="ytMan" style="display:none">
+          <div class="ysI">Nur nötig, wenn es nach dem automatischen Abgleich noch nicht passt.</div>
+          <div class="r ysR"><div class="ysH"><span class="ysL">Versatz</span><b id="ytOff" class="ysV">0,00 s</b></div>
+            <button class="chip" data-o="-.1">−0,1</button><button class="chip" data-o="-.01">−0,01</button><button class="chip" data-o=".01">+0,01</button><button class="chip" data-o=".1">+0,1</button></div>
+          <div class="r ysR ysT"><div class="ysH"><span class="ysL">Video-Tempo</span><b id="ytBpm" class="ysV">120,0</b></div>
+            <button class="chip" data-b="-1">−1</button><button class="chip" data-b="-.1">−0,1</button><button class="chip" data-b=".1">+0,1</button><button class="chip" data-b="1">+1</button></div>
+          <div class="ysI"><b>Beim Spielen:</b> Läuft es auseinander, tippe in der unteren Leiste auf <b>📍1</b> – genau auf den Anfang eines Takts (die „1“).</div>
+          <div class="r ysR ysN"><button class="chip" id="ytNow">📍 Video steht genau auf Takt 1</button></div>
+        </div>
       </div>
       <div id="ytIn" style="display:none">
         <div class="yin"><input id="ytUrl" placeholder="YouTube-Link einfügen" autocapitalize="off" autocorrect="off"><button class="chip" id="ytPaste" aria-label="Link aus der Zwischenablage einfügen">📋</button><button class="chip pri" id="ytOk">OK</button><button class="chip" id="ytDel" aria-label="Video entfernen">✕</button></div>
@@ -2122,12 +2129,17 @@ function loadYT(){return ytApi||(ytApi=new Promise((res,rej)=>{if(window.YT&&YT.
   const prev=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{prev&&prev();res();};
   const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{ytApi=null;rej(new Error('YouTube ist nicht erreichbar.'));};document.head.appendChild(s);}));}
 let ytPanel=false;
-function updYtUI(){const has=song&&song.yt;$('#ytSync').style.display=has&&ytPanel?'flex':'none';
+function updYtUI(){const has=song&&song.yt;$('#ytSync').style.display=has&&ytPanel?'flex':'none';$('#ytBtn').textContent=has?(ytPanel?'🎬 Video-Abgleich ▴':'🎬 Video-Abgleich ▾'):'▶ YouTube';
   {const on=!!(has&&running&&!paused&&ytActive());document.body.classList.toggle('ytrun',on);$('#ytEins').style.display=on?'':'none';$('#skipBtn').style.display=on?'none':'';}
-  if(has){const n=(song.yt.an||[]).length,r=running&&!paused;$('#ytBpm').textContent=ytVb().toFixed(1).replace('.',',')+(n>=2?' ✓':'');
-    $('#ytNow').textContent=r?'📍 Jetzt ist eine „1“':'📍 Jetzt = Takt '+(songFrom+1);
-    $('#ytAnc').textContent=r?'Tippe genau auf den Taktanfang, wenn es auseinanderläuft':n>=2?n+' Abgleichpunkte – Tempo wird automatisch angepasst':n===1?'Tipp: Später im Song noch einmal auf „1“ tippen – dann passt die App das Tempo ans Video an':'Video starten und beim Einsatz von Takt '+(songFrom+1)+' tippen';}$('#ytBtn').textContent=has?(ytPanel?'🎬 Video-Abgleich ▴':'🎬 Video-Abgleich ▾'):'▶ YouTube';
+  if(has){const n=(song.yt.an||[]).length,au=song.yt.auto,fx=v=>v.toFixed(1).replace('.',',');$('#ytBpm').textContent=fx(ytVb());
+    $('#ytNow').textContent='📍 Video steht genau auf Takt '+(songFrom+1);
+    $('#ytState').textContent=asRec?'🎧 Ich höre zu – bitte nicht spielen':au?'✓ Automatisch abgeglichen'+(au.lo?' · Tempo '+(au.hi-au.lo<.3?fx(au.lo):fx(au.lo)+'–'+fx(au.hi)):''):n?'✋ Von Hand abgeglichen':'Noch nicht abgeglichen';
+    $('#ytAuto').textContent=asRec?'■ Zuhören beenden':au||n?'🎧 Nochmal automatisch abgleichen':'🎧 Automatisch abgleichen';$('#ytAuto').classList.toggle('pri',!au||!!asRec);
+    $('#ytManT').textContent=$('#ytMan').style.display==='none'?'✋ Von Hand ▾':'✋ Von Hand ▴';
+    $('#ytLinkT').textContent=$('#ytIn').style.display==='none'?'🔗 Anderes Video ▾':'🔗 Anderes Video ▴';}
   if(has)$('#ytOff').textContent=(song.yt.off>=0?'':'−')+Math.abs(song.yt.off).toFixed(2).replace('.',',')+' s';}
+$('#ytManT').onclick=()=>{const m=$('#ytMan');m.style.display=m.style.display==='none'?'flex':'none';updYtUI();};
+$('#ytLinkT').onclick=()=>{const m=$('#ytIn');m.style.display=m.style.display==='none'?'block':'none';updYtUI();};
 async function setupYT(){
   updYtUI();const w=$('#ytWrap');
   if(!song||!song.yt){w.style.display='none';if(yt){try{yt.destroy();}catch(e){}yt=null;ytOK=false;}w.innerHTML='';updHud();return;}
@@ -2139,52 +2151,50 @@ async function setupYT(){
   yt=new YT.Player('ytBox',{videoId:song.yt.id,playerVars:{playsinline:1,rel:0,modestbranding:1},
     events:{onReady:()=>{ytOK=true;try{yt._dur=yt.getDuration()||0;}catch(e){}},onStateChange:()=>{try{if(!yt._dur&&!ytAd()){const d=yt.getDuration();if(d>0)yt._dur=d;}}catch(e){}},onError:()=>{$('#songHint').textContent='Dieses Video lässt sich nicht einbetten. Probier ein anderes.';}}});
   yt._vid=song.yt.id;}
-$('#ytBtn').onclick=()=>{$('#ytSearch').href='https://www.google.com/search?tbm=vid&q='+encodeURIComponent((song?song.title+' '+song.artist:'')+' site:youtube.com');ytPanel=!ytPanel;const i=$('#ytIn');i.style.display=ytPanel&&!(song&&song.yt)?'block':'none';if(ytPanel&&song&&song.yt)i.style.display='block';updYtUI();$('#ytUrl').value=song&&song.yt?'https://youtu.be/'+song.yt.id:'';};
+$('#ytBtn').onclick=()=>{$('#ytSearch').href='https://www.google.com/search?tbm=vid&q='+encodeURIComponent((song?song.title+' '+song.artist:'')+' site:youtube.com');ytPanel=!ytPanel;const i=$('#ytIn');i.style.display=ytPanel&&!(song&&song.yt)?'block':'none';$('#ytMan').style.display='none';updYtUI();$('#ytUrl').value=song&&song.yt?'https://youtu.be/'+song.yt.id:'';};
 $('#ytOk').onclick=()=>{const id=ytId($('#ytUrl').value);if(!id){$('#songHint').textContent='Das ist kein gültiger YouTube-Link.';return;}
-  song.yt=song.yt&&song.yt.id===id?song.yt:{id,off:0};saveSongs();$('#ytIn').style.display='none';ytPanel=true;renderSongs();
-  $('#songHint').textContent='Starte das Video und tippe genau beim Einsatz von Takt '+(songFrom+1)+' auf „Jetzt = Takt '+(songFrom+1)+'“. Tipp: Mit Kopfhörern hört die App das Video nicht mit.';
+  song.yt=song.yt&&song.yt.id===id?song.yt:{id,off:0};$('#ytMan').style.display='none';saveSongs();$('#ytIn').style.display='none';ytPanel=true;renderSongs();
+  $('#songHint').textContent='Video geladen – jetzt „🎧 Automatisch abgleichen“ tippen.';
   setMode('tempo');reset();setupYT();};
 $('#ytDel').onclick=()=>{if(!song)return;song.yt=null;saveSongs();$('#ytIn').style.display='none';ytPanel=false;renderSongs();setupYT();};
 const r3=v=>Math.round(v*1000)/1000;
 // Versatz feiner/gröber: verschiebt Grundlinie und alle Abgleichpunkte
 document.querySelectorAll('#ytSync [data-o]').forEach(b=>b.onclick=()=>{if(!song||!song.yt)return;const d=+b.dataset.o;song.yt.off=r3(song.yt.off+d);(song.yt.an||[]).forEach(a=>a.t=r3(a.t+d));saveSongs();updYtUI();});
 // Video-Tempo von Hand: dreht um den ersten Abgleichpunkt (der Anfang bleibt synchron), weitere Punkte fallen weg
-document.querySelectorAll('#ytSync [data-b]').forEach(b=>b.onclick=()=>{if(!song||!song.yt)return;const a=ytAn()[0],vb=Math.max(20,Math.round((ytVb()+ +b.dataset.b)*10)/10);
-  song.yt.vb=vb;if(a){song.yt.an=[a];song.yt.off=r3(a.t-a.b*60/vb);}saveSongs();updYtUI();});
+document.querySelectorAll('#ytSync [data-b]').forEach(b=>b.onclick=()=>{if(!song||!song.yt)return;const old=ytVb(),vb=Math.max(20,Math.round((old+ +b.dataset.b)*10)/10),an=ytAn(),a=an[0];
+  song.yt.vb=vb;if(a){song.yt.an=an.map(x=>({b:x.b,t:r3(a.t+(x.t-a.t)*old/vb)}));song.yt.off=r3(a.t-a.b*60/vb);}saveSongs();updYtUI();});
+function ytFitVb(an){if(an.length<2)return;let n=0,sx=0,sy=0,sxx=0,sxy=0;for(const a of an){n++;sx+=a.t;sy+=a.b;sxx+=a.t*a.t;sxy+=a.t*a.b;}const d=n*sxx-sx*sx;if(d>1e-9){const v=(n*sxy-sx*sy)/d*60;if(v>20&&v<400)song.yt.vb=Math.round(v*10)/10;}}
 $('#ytNow').onclick=()=>{if(!song||!song.yt||!yt||!ytOK)return;const r=running&&!paused,v=r&&ytWait&&ytWait.ok?videoTime():yt.getCurrentTime();
-  let b;if(r){const cb=v2b(v);b=song.bars.reduce((m,x)=>Math.abs(x-cb)<Math.abs(m-cb)?x:m,song.bars[0]);}else b=song.bars[songFrom];
-  let an=(song.yt.an||[]).filter(a=>Math.abs(a.b-b)>.01);an.push({b,t:r3(v)});an.sort((x,y)=>x.b-y.b);
-  // Punkte, die der Reihenfolge widersprechen (Video zurückgespult), verwerfen
-  an=an.filter(a=>a===an.find(q=>q.b===b)||(a.b<b?a.t<v:a.t>v));song.yt.an=an;
-  if(an.length>=2){const f=an[0],l=an[an.length-1];if(l.t>f.t&&l.b>f.b){song.yt.vb=Math.round((l.b-f.b)/(l.t-f.t)*600)/10;}}
-  song.yt.off=r3(an[0].t-an[0].b*60/ytVb());saveSongs();updYtUI();
-  const bar=song.bars.indexOf(b)+1;
-  $('#songHint').textContent=an.length>=2?'Takt '+bar+' abgeglichen · Video-Tempo '+ytVb().toFixed(1).replace('.',','):'Abgeglichen bei Takt '+bar+' – jetzt Start drücken.';};
+  if(!r){const b=song.bars[songFrom];song.yt.an=[{b,t:r3(v)}];song.yt.auto=null;song.yt.off=r3(v-b*60/ytVb());saveSongs();updYtUI();
+    $('#songHint').textContent='Takt '+(songFrom+1)+' auf '+v.toFixed(2).replace('.',',')+' s gesetzt – jetzt Start drücken.';return;}
+  const cb=v2b(v),b=song.bars.reduce((m,x)=>Math.abs(x-cb)<Math.abs(m-cb)?x:m,song.bars[0]),bar=song.bars.indexOf(b)+1;
+  const an=(song.yt.an||[]).filter(a=>Math.abs(a.b-b)>.01).sort((x,y)=>x.b-y.b),pv=[...an].reverse().find(a=>a.b<b),nx=an.find(a=>a.b>b),vb=ytVb();
+  const okT=(p,q)=>{const t=(q.b-p.b)/(q.t-p.t)*60;return q.t>p.t&&Math.abs(t/vb-1)<.12;};
+  if((pv&&!okT(pv,{b,t:v}))||(nx&&!okT({b,t:v},nx))){$('#songHint').textContent='📍 Das war keine „1“ – nichts geändert. Tippe genau auf den Taktanfang.';return;}
+  an.push({b,t:r3(v)});an.sort((x,y)=>x.b-y.b);song.yt.an=an;ytFitVb(an);song.yt.off=r3(an[0].t-an[0].b*60/ytVb());saveSongs();updYtUI();
+  $('#songHint').textContent='📍 Takt '+bar+' abgeglichen – jetzt Start drücken.';};
 // ---------- Automatischer Video-Abgleich: Video einmal laut abspielen, die App hört über das Mikro mit ----------
 // Vergleicht den gehörten Klang (Tonklassen/Akkorde) mit den Tabs (DTW), glättet je Takt und richtet
 // zum Schluss fein an den Anschlägen aus. Ergebnis: ein Abgleichpunkt je Takt – folgt auch schwankendem Tempo.
 let asRec=null;
 function asBarEnd(k){const b=song.bars;return k+1<b.length?b[k+1]:b[k]+(k>0?b[k]-b[k-1]:4);}
-function asOpen(){if(!song||!song.yt||!yt||!ytOK){$('#songHint').textContent='Erst das Video laden.';return;}
-  if(asRec){asStop(true);return;}
-  const from=songFrom,to=songTo,dur=(asBarEnd(to)-song.bars[from])*60/song.bpm,mm=Math.floor(dur/60)+':'+String(Math.round(dur%60)).padStart(2,'0');
-  modal('Automatisch abgleichen','Ich höre mir das Video einmal über das Mikro an und lege die Tabs selbst darauf – auch wenn das Tempo schwankt.',[
-    {ic:'🔊',name:'Los – Takt '+(from+1)+'–'+(to+1)+' anhören',sub:'Ton laut, keine Kopfhörer, nicht mitspielen · dauert etwa '+mm+' Min.',go:asGo},
-    {ic:'💡',name:'Tipp',sub:'Handy ruhig hinlegen. Du kannst jederzeit stoppen – was bis dahin gehört wurde, wird ausgewertet.',go:()=>{}}]);}
+function asOpen(){if(asRec){asStop(true);return;}
+  if(!song||!song.yt||!yt||!ytOK){$('#songHint').textContent='Das Video lädt noch – gleich nochmal tippen.';return;}asGo();}
 async function asGo(){
-  if(!micOn){try{await toggleMic();}catch(e){}if(!micOn){subtitle('🎤 Ohne Mikro kann ich nicht mithören');setTimeout(()=>subtitle(''),3000);return;}}
-  if(!micSrcNode){subtitle('🎤 Mikro bitte einmal aus- und wieder einschalten');setTimeout(()=>subtitle(''),3000);return;}
-  if(running)reset();ensureAC();
+  if(running)reset();
+  // Video sofort starten (iPhone erlaubt das nur direkt nach dem Tippen) – immer ab dem Anfang, ganzes Video
+  try{yt.setPlaybackRate(1);yt.seekTo(0,true);yt.playVideo();}catch(e){}
+  if(!micOn){try{await toggleMic();}catch(e){}if(!micOn){try{yt.pauseVideo();}catch(e){}subtitle('🎤 Ohne Mikro kann ich nicht mithören');setTimeout(()=>subtitle(''),3000);return;}}
+  if(!micSrcNode){try{yt.pauseVideo();}catch(e){}subtitle('🎤 Mikro bitte einmal aus- und wieder einschalten');setTimeout(()=>subtitle(''),3000);return;}
+  ensureAC();
   const an=ac.createAnalyser();an.fftSize=ac.sampleRate>=32000?8192:4096;an.smoothingTimeConstant=0;
   const anF=ac.createAnalyser();anF.fftSize=1024;anF.smoothingTimeConstant=0;const mute=ac.createGain();mute.gain.value=0;
   micSrcNode.connect(an);micSrcNode.connect(anF);an.connect(mute);anF.connect(mute);mute.connect(ac.destination);
-  const from=songFrom,to=songTo,B0=song.bars[from],B1=asBarEnd(to),expDur=(B1-B0)*60/song.bpm;
-  const hasA=(song.yt.an||[]).length>0||song.yt.off>0;
-  const startVt=from===0&&!hasA?0:Math.max(0,b2v(song.bars[Math.max(0,from-2)])-5);
-  const endVt=Math.max(b2v(B1),startVt+expDur)+expDur*.15+10;
-  const R=asRec={from,to,an,anF,mute,startVt,endVt,fr:[],on:[],cb:new Float32Array(an.frequencyBinCount),fb:new Float32Array(anF.frequencyBinCount),pf:null,base:null,baseT:0,lastV:null,lastC:0,t0:performance.now(),sr:ac.sampleRate};
-  try{yt.setPlaybackRate(1);yt.seekTo(startVt,true);yt.playVideo();}catch(e){}
-  keepAwake(true);$('#ytAuto').textContent='■ Stopp & auswerten';$('#ytAuto').classList.add('pri');document.body.classList.add('asrec');
+  const from=0,to=song.bars.length-1,expDur=(asBarEnd(to)-song.bars[0])*60/song.bpm;
+  let vd=0;try{vd=yt.getDuration()||0;}catch(e){}
+  const startVt=0,endVt=vd>5?vd:expDur*1.6+30;
+  const R=asRec={from,to,an,anF,mute,startVt,endVt,expDur,fr:[],on:[],cb:new Float32Array(an.frequencyBinCount),fb:new Float32Array(anF.frequencyBinCount),pf:null,base:null,baseT:0,lastV:null,lastC:0,t0:performance.now(),sr:ac.sampleRate};
+  keepAwake(true);document.body.classList.add('asrec');$('#ytMan').style.display='none';$('#ytIn').style.display='none';updYtUI();
   R.iv=setInterval(asTick,20);asTick();}
 function asTick(){const R=asRec;if(!R)return;const now=performance.now();let st=-1,v=0,ad=false;
   try{st=yt.getPlayerState();v=+yt.getCurrentTime()||0;ad=ytAd();}catch(e){return;}
@@ -2201,11 +2211,15 @@ function asTick(){const R=asRec;if(!R)return;const now=performance.now();let st=
   // Tonklassen (langes Fenster), etwa alle 40 ms
   if(now-R.lastC>=40){R.lastC=now;R.an.getFloatFrequencyData(R.cb);const hz2=R.sr/R.an.fftSize,c=new Float32Array(12);
     for(let i=Math.ceil(70/hz2),e=Math.min(R.cb.length,Math.floor(4200/hz2));i<e;i++){const mag=Math.pow(10,Math.max(-140,R.cb[i])/20),mi=69+12*Math.log2(i*hz2/440),r=Math.round(mi),d=Math.abs(mi-r);if(d>.4)continue;c[((r%12)+12)%12]+=mag*(1-d*1.5)*(mi<52?.6:1);}
-    R.fr.push({w:now,vt,c});}
-  const p=Math.min(1,(vt-R.startVt)/(R.endVt-R.startVt));if(((now-R.t0)/250|0)!==R.lastSub){R.lastSub=(now-R.t0)/250|0;subtitle('🎧 Ich höre mit … '+Math.round(p*100)+' %');}}
+    R.fr.push({w:now,vt,c});
+    // Lied vorbei? Nach der erwarteten Länge 6 s fast Stille → von selbst aufhören
+    let e=0;for(let k=0;k<12;k++)e+=c[k];R.fr[R.fr.length-1].e=e;
+    if(vt>R.expDur*.9&&R.fr.length>200&&now-R.t0>R.expDur*900){const lv=R.fr.map(f=>f.e).sort((a,b)=>a-b),med=lv[lv.length>>1];let mx=0;for(let k=R.fr.length-1;k>=0&&R.fr[k].vt>vt-6;k--)mx=Math.max(mx,R.fr[k].e);
+      if(R.fr[0].vt<vt-8&&mx<med*.12){asStop(true);return;}}}
+  if(((now-R.t0)/250|0)!==R.lastSub){R.lastSub=(now-R.t0)/250|0;const mm=x=>Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0');subtitle('🎧 Ich höre zu … '+mm(vt)+' / '+mm(R.endVt)+' · nicht mitspielen');}}
 function asStop(evalIt){const R=asRec;if(!R)return;asRec=null;clearInterval(R.iv);try{yt.pauseVideo();}catch(e){}
   try{micSrcNode.disconnect(R.an);micSrcNode.disconnect(R.anF);R.mute.disconnect();}catch(e){}
-  keepAwake(false);$('#ytAuto').textContent='🎧 Automatisch abgleichen';$('#ytAuto').classList.remove('pri');document.body.classList.remove('asrec');
+  keepAwake(false);document.body.classList.remove('asrec');updYtUI();
   if(!evalIt){subtitle('');return;}
   subtitle('🧮 Werte aus …');setTimeout(()=>{let r=null;try{r=asAnalyze(R);}catch(e){console.error(e);}
     if(!r){subtitle('Zu wenig gehört – bitte länger laufen lassen');setTimeout(()=>subtitle(''),3500);return;}
@@ -2291,13 +2305,13 @@ function asAnalyze(R){const bars=song.bars,from=R.from,to=Math.min(R.to,bars.len
 function asApply(r){
   const s0=r.bpms.slice().sort((a,b)=>a-b),med=s0[s0.length>>1]||song.bpm,p10=s0[Math.floor(s0.length*.1)]||med,p90=s0[Math.floor(s0.length*.9)]||med,spread=(p90-p10)/med;
   r.ok=r.q>=.53&&spread<.1;asLast=r;
-  if(r.q<.5||spread>.2){subtitle('✗ Video und Tabs passen nicht zusammen – nichts übernommen');setTimeout(()=>subtitle(''),6000);
-    $('#songHint').textContent='Ist es dieselbe Fassung? Probier ein anderes Video – oder gleiche mit „📍 Jetzt = Takt 1“ von Hand ab.';return;}
-  const keep=(song.yt.an||[]).filter(a=>a.b<r.an[0].b-.01||a.b>r.an[r.an.length-1].b+.01);
-  song.yt.an=[...keep,...r.an].sort((a,b)=>a.b-b.b);const f=song.yt.an[0],l=song.yt.an[song.yt.an.length-1];
-  if(l.b>f.b)song.yt.vb=Math.round((l.b-f.b)/(l.t-f.t)*600)/10;song.yt.off=Math.round((f.t-f.b*60/ytVb())*1000)/1000;saveSongs();updYtUI();
+  const ratio=med/song.bpm;
+  if(r.q<.5||spread>.2||ratio<.75||ratio>1.33){subtitle('✗ Video und Tabs passen nicht zusammen – nichts übernommen');setTimeout(()=>subtitle(''),6000);
+    $('#songHint').textContent='Ist es dieselbe Fassung? Probier ein anderes Video – oder bessere von Hand nach.';return;}
+  song.yt.an=r.an.slice();const f=song.yt.an[0],l=song.yt.an[song.yt.an.length-1];
+  ytFitVb(song.yt.an);song.yt.off=Math.round((f.t-f.b*60/ytVb())*1000)/1000;saveSongs();updYtUI();
   const s=r.bpms.slice().sort((a,b)=>a-b),lo=s[Math.floor(s.length*.1)]||ytVb(),hi=s[Math.floor(s.length*.9)]||ytVb(),fx=v=>v.toFixed(1).replace('.',',');
-  const ok=r.ok;
+  const ok=r.ok;song.yt.auto={lo:+lo.toFixed(1),hi:+hi.toFixed(1),q:+r.q.toFixed(2),ok};saveSongs();updYtUI();
   subtitle((ok?'✓ Abgeglichen: ':'⚠ Unsicher abgeglichen: ')+'Takt '+(r.from+1)+'–'+(r.to+1)+' · Tempo '+(hi-lo<.3?fx(lo):fx(lo)+'–'+fx(hi)));setTimeout(()=>subtitle(''),6000);
   const semi=r.rot?(r.rot<=6?r.rot:r.rot-12):0,tr=semi?' Achtung: Das Video klingt '+Math.abs(semi)+' Halbton'+(Math.abs(semi)>1?'schritte ':'schritt ')+(semi>0?'höher':'tiefer')+' als die Tabs'+(semi>0?' (Capo im '+semi+'. Bund?).':'.'):'';
   $('#songHint').textContent=ok?'Automatisch abgeglichen – jetzt Start drücken.'+tr:'Der Klang passte nur teilweise zu den Tabs. Prüfe beim Spielen und bessere mit 📍1 nach.'+tr;}
@@ -2305,7 +2319,7 @@ let asLast=null;
 $('#ytAuto').onclick=asOpen;
 {const sb=$('#startBtn'),o=sb.onclick;sb.onclick=e=>{if(asRec){asStop(true);return;}return o&&o.call(sb,e);};}
 
-$('#ytEins').onclick=()=>{$('#ytNow').click();subtitle('📍 '+$('#songHint').textContent.replace(/ – jetzt Start.*$/,''));clearTimeout(subT1);subT1=setTimeout(()=>subtitle(''),2200);};let subT1=0;
+$('#ytEins').onclick=()=>{$('#ytNow').click();subtitle($('#songHint').textContent.replace(/ – jetzt Start.*$/,''));clearTimeout(subT1);subT1=setTimeout(()=>subtitle(''),2200);};let subT1=0;
 $('#ytPaste').onclick=async()=>{try{const t=await navigator.clipboard.readText();if(t){$('#ytUrl').value=t.trim();if(ytId(t))$('#ytOk').click();}}catch(e){$('#ytUrl').focus();$('#songHint').textContent='Halte das Feld gedrückt und wähle „Einsetzen“.';}};
 $('#ytHow').onclick=()=>modal('Link aus der YouTube-App','So kopierst du den Link eines Videos:',[
   {ic:'1',name:'Video in der YouTube-App öffnen',sub:'Unter dem Video auf „Teilen“ tippen',go:()=>{}},
