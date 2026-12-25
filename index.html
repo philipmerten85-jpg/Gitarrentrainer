@@ -192,7 +192,7 @@ textarea{width:100%;min-height:160px;background:#151210;border:1px solid var(--l
 .songCtl .chip{padding:7px 11px;font-size:13px}
 #ytWrap{display:none;width:100%;max-width:420px;margin:0 auto;aspect-ratio:16/9;max-height:17vh;border-radius:12px;overflow:hidden;background:#000}
 #ytWrap iframe,#ytBox{width:100%;height:100%;border:0;display:block}
-.yin{display:flex;gap:8px}.yin input{flex:1;min-width:0;background:#151210;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:16px;-webkit-user-select:text;user-select:text}
+.yin{display:flex;gap:8px}#ytSync{display:flex;flex-direction:column;gap:6px}body.ytrun #ytSync .ysT,body.ytrun #ytSync .ysN{display:none}.ysR{flex-wrap:nowrap!important}.ysR .chip{min-height:40px;padding:6px 4px;font-variant-numeric:tabular-nums;flex:1;min-width:0;justify-content:center}.ysR .chip.pri,.ysR a.chip{flex:0 0 auto;padding:6px 12px;color:var(--text)}.ysH{display:flex;flex-direction:column;width:86px;flex:0 0 86px;line-height:1.2}.ysL{font-size:12px;color:var(--mute)}.ysV{font-family:var(--mono);color:var(--text);font-size:15px}.ysI{font-size:12px;color:var(--mute);line-height:1.3;flex:1;min-width:120px}.yin input{flex:1;min-width:0;background:#151210;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:16px;-webkit-user-select:text;user-select:text}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:50;padding:0 0 var(--sb)}
 .modal.on{display:flex}
 .mbox{background:var(--bg2);border:1px solid var(--line);border-radius:18px 18px 0 0;width:100%;max-width:560px;max-height:80vh;overflow:auto;padding:16px}
@@ -316,11 +316,17 @@ nav button.on{color:var(--amber)}
         <button class="chip" id="simpBtn">✨ Leichter</button>
         <button class="chip" id="ytBtn">▶ YouTube</button>
       </div>
-      <div class="r" id="ytSync" style="display:none">
-        <span>Video-Start</span><b id="ytOff" style="font-family:var(--mono);color:var(--text)">0,0 s</b>
-        <button class="chip" id="ytM">−0,1</button><button class="chip" id="ytP">+0,1</button><button class="chip pri" id="ytNow">Jetzt = Takt 1</button>
+      <div id="ytSync" style="display:none">
+        <div class="r ysR"><div class="ysH"><span class="ysL">Versatz</span><b id="ytOff" class="ysV">0,00 s</b></div>
+          <button class="chip" data-o="-.1">−0,1</button><button class="chip" data-o="-.01">−0,01</button><button class="chip" data-o=".01">+0,01</button><button class="chip" data-o=".1">+0,1</button></div>
+        <div class="r ysR ysT"><div class="ysH"><span class="ysL">Video-Tempo</span><b id="ytBpm" class="ysV">120,0</b></div>
+          <button class="chip" data-b="-1">−1</button><button class="chip" data-b="-.1">−0,1</button><button class="chip" data-b=".1">+0,1</button><button class="chip" data-b="1">+1</button></div>
+        <div class="r ysR ysN"><button class="chip pri" id="ytNow">📍 Jetzt = Takt 1</button><span id="ytAnc" class="ysI"></span></div>
       </div>
-      <div class="yin" id="ytIn" style="display:none"><input id="ytUrl" placeholder="YouTube-Link einfügen" autocapitalize="off" autocorrect="off"><button class="chip pri" id="ytOk">OK</button><a class="chip" id="ytSearch" target="_blank" rel="noopener" style="text-decoration:none">🔎</a><button class="chip" id="ytDel">✕</button></div>
+      <div id="ytIn" style="display:none">
+        <div class="yin"><input id="ytUrl" placeholder="YouTube-Link einfügen" autocapitalize="off" autocorrect="off"><button class="chip" id="ytPaste" aria-label="Link aus der Zwischenablage einfügen">📋</button><button class="chip pri" id="ytOk">OK</button><button class="chip" id="ytDel" aria-label="Video entfernen">✕</button></div>
+        <div class="r ysR" style="margin-top:6px"><a class="chip" id="ytSearch" target="_blank" rel="noopener" style="text-decoration:none">🔎 Im Browser suchen</a><button class="chip" id="ytHow">Link aus der YouTube-App?</button></div>
+      </div>
       <div id="songHint" style="font-size:12px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
     </div>
     <div class="freeCtl" id="freeCtl">
@@ -339,6 +345,7 @@ nav button.on{color:var(--amber)}
       <button class="rb" id="playBtn" aria-label="Ton vorspielen">🔊</button>
       <button class="rb" id="resetBtn" aria-label="Neu starten">↺</button>
       <button class="go" id="startBtn">▶ Start</button>
+      <button class="rb" id="ytEins" aria-label="Video abgleichen: jetzt ist eine Eins" style="display:none;font-size:15px;font-weight:800">📍1</button>
       <button class="rb" id="skipBtn" aria-label="Ton überspringen">⏭</button>
       <button class="rb" id="ovBtn" aria-label="Übersicht">▦</button>
     </div>
@@ -1260,8 +1267,17 @@ function hit1(ev){
 function ytActive(){return src==='song'&&song&&song.yt&&yt&&ytOK&&mode==='tempo';}
 function videoTime(){const now=performance.now(),v=yt.getCurrentTime(),st=yt.getPlayerState();
   if(v!==vtLast){vtLast=v;vtT=now;}return st===1?vtLast+(now-vtT)/1000*songSpeed:v;}
+function ytVb(){return song.yt.vb||song.bpm;}
+function ytAn(){return (song.yt.an||[]).slice().sort((a,b)=>a.b-b.b);}
+// Videozeit → Schlag: zwischen Abgleichpunkten stückweise, außerhalb über Versatz/Video-Tempo
+function v2b(v){const a=ytAn();if(a.length>=2&&v>=a[0].t&&v<=a[a.length-1].t){for(let i=1;i<a.length;i++)if(v<=a[i].t){const p=a[i-1],q=a[i];return p.b+(v-p.t)/(q.t-p.t||1)*(q.b-p.b);}}
+  if(a.length>=2&&v>a[a.length-1].t){const q=a[a.length-1];return q.b+(v-q.t)*ytVb()/60;}
+  return (v-song.yt.off)*ytVb()/60;}
+function b2v(b){const a=ytAn();if(a.length>=2&&b>=a[0].b&&b<=a[a.length-1].b){for(let i=1;i<a.length;i++)if(b<=a[i].b){const p=a[i-1],q=a[i];return p.t+(b-p.b)/(q.b-p.b||1)*(q.t-p.t);}}
+  if(a.length>=2&&b>a[a.length-1].b){const q=a[a.length-1];return q.t+(b-q.b)*60/ytVb();}
+  return song.yt.off+b*60/ytVb();}
 function curBeat(){if(mode!=='tempo'||!running)return scrollBeat;
-  if(ytActive())return (videoTime()-song.yt.off)*song.bpm/60;
+  if(ytActive())return v2b(videoTime());
   return ((paused?pauseAt:performance.now())-t0)/1000*bpm/60-LEAD+baseBeat;}
 function setBpm(v){bpm=Math.round(+v);$('#bpm').value=bpm;$('#bpmV').textContent=bpm+' BPM';}
 function setMode(m){mode=m;document.querySelectorAll('#modeSeg button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));}
@@ -1277,7 +1293,7 @@ function start(){
   if(finished){if(src==='coach')newCoachRound();else reset();}
   if(!running){running=true;paused=false;keepAwake(true);
     if(mode==='tempo'){t0=performance.now();lastClickBeat=Math.floor(baseBeat)-LEAD-1;
-      if(ytActive()){try{yt.setPlaybackRate(songSpeed);yt.seekTo(Math.max(0,song.yt.off+baseBeat*60/song.bpm-2.5),true);yt.playVideo();vtLast=-1;}catch(e){}}}
+      if(ytActive()){try{yt.setPlaybackRate(songSpeed);yt.seekTo(Math.max(0,b2v(baseBeat)-2.5),true);yt.playVideo();vtLast=-1;}catch(e){}}}
     else{curStart=performance.now();if(curFree&&curFree.omc&&src==='free'&&!omcT)omcT=performance.now();if(events[idx]&&$('#autoPlay').checked)pluck(events[idx].midi);}
     $('#startBtn').textContent='⏸ Pause';updHud();}
   else if(!paused){paused=true;pauseAt=performance.now();$('#startBtn').textContent='▶ Weiter';if(ytActive())try{yt.pauseVideo();}catch(e){}updHud();}
@@ -2077,8 +2093,12 @@ function loadYT(){return ytApi||(ytApi=new Promise((res,rej)=>{if(window.YT&&YT.
   const prev=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=()=>{prev&&prev();res();};
   const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{ytApi=null;rej(new Error('YouTube ist nicht erreichbar.'));};document.head.appendChild(s);}));}
 let ytPanel=false;
-function updYtUI(){const has=song&&song.yt;$('#ytSync').style.display=has&&ytPanel&&!(running&&!paused)?'flex':'none';$('#ytBtn').textContent=has?(ytPanel?'🎬 Video ▴':'🎬 Video'):'▶ YouTube';
-  if(has)$('#ytOff').textContent=song.yt.off.toFixed(1).replace('.',',')+' s';}
+function updYtUI(){const has=song&&song.yt;$('#ytSync').style.display=has&&ytPanel?'flex':'none';
+  {const on=!!(has&&running&&!paused&&ytActive());document.body.classList.toggle('ytrun',on);$('#ytEins').style.display=on?'':'none';$('#skipBtn').style.display=on?'none':'';}
+  if(has){const n=(song.yt.an||[]).length,r=running&&!paused;$('#ytBpm').textContent=ytVb().toFixed(1).replace('.',',')+(n>=2?' ✓':'');
+    $('#ytNow').textContent=r?'📍 Jetzt ist eine „1“':'📍 Jetzt = Takt '+(songFrom+1);
+    $('#ytAnc').textContent=r?'Tippe genau auf den Taktanfang, wenn es auseinanderläuft':n>=2?n+' Abgleichpunkte – Tempo wird automatisch angepasst':n===1?'Tipp: Später im Song noch einmal auf „1“ tippen – dann passt die App das Tempo ans Video an':'Video starten und beim Einsatz von Takt '+(songFrom+1)+' tippen';}$('#ytBtn').textContent=has?(ytPanel?'🎬 Video ▴':'🎬 Video'):'▶ YouTube';
+  if(has)$('#ytOff').textContent=(song.yt.off>=0?'':'−')+Math.abs(song.yt.off).toFixed(2).replace('.',',')+' s';}
 async function setupYT(){
   updYtUI();const w=$('#ytWrap');
   if(!song||!song.yt){w.style.display='none';if(yt){try{yt.destroy();}catch(e){}yt=null;ytOK=false;}w.innerHTML='';updHud();return;}
@@ -2090,17 +2110,33 @@ async function setupYT(){
   yt=new YT.Player('ytBox',{videoId:song.yt.id,playerVars:{playsinline:1,rel:0,modestbranding:1},
     events:{onReady:()=>{ytOK=true;},onError:()=>{$('#songHint').textContent='Dieses Video lässt sich nicht einbetten. Probier ein anderes.';}}});
   yt._vid=song.yt.id;}
-$('#ytBtn').onclick=()=>{$('#ytSearch').href='https://www.youtube.com/results?search_query='+encodeURIComponent((song?song.title+' '+song.artist:'')+' guitar');ytPanel=!ytPanel;const i=$('#ytIn');i.style.display=ytPanel&&!(song&&song.yt)?'flex':'none';if(ytPanel&&song&&song.yt)i.style.display='flex';updYtUI();$('#ytUrl').value=song&&song.yt?'https://youtu.be/'+song.yt.id:'';};
+$('#ytBtn').onclick=()=>{$('#ytSearch').href='https://www.google.com/search?tbm=vid&q='+encodeURIComponent((song?song.title+' '+song.artist:'')+' site:youtube.com');ytPanel=!ytPanel;const i=$('#ytIn');i.style.display=ytPanel&&!(song&&song.yt)?'block':'none';if(ytPanel&&song&&song.yt)i.style.display='block';updYtUI();$('#ytUrl').value=song&&song.yt?'https://youtu.be/'+song.yt.id:'';};
 $('#ytOk').onclick=()=>{const id=ytId($('#ytUrl').value);if(!id){$('#songHint').textContent='Das ist kein gültiger YouTube-Link.';return;}
-  song.yt={id,off:song.yt&&song.yt.id===id?song.yt.off:0};saveSongs();$('#ytIn').style.display='none';ytPanel=true;renderSongs();
+  song.yt=song.yt&&song.yt.id===id?song.yt:{id,off:0};saveSongs();$('#ytIn').style.display='none';ytPanel=true;renderSongs();
   $('#songHint').textContent='Starte das Video und tippe genau beim Einsatz von Takt '+(songFrom+1)+' auf „Jetzt = Takt '+(songFrom+1)+'“. Tipp: Mit Kopfhörern hört die App das Video nicht mit.';
   setMode('tempo');reset();setupYT();};
 $('#ytDel').onclick=()=>{if(!song)return;song.yt=null;saveSongs();$('#ytIn').style.display='none';ytPanel=false;renderSongs();setupYT();};
-const setOff=v=>{song.yt.off=Math.round(v*10)/10;saveSongs();updYtUI();};
-$('#ytM').onclick=()=>song&&song.yt&&setOff(song.yt.off-.1);
-$('#ytP').onclick=()=>song&&song.yt&&setOff(song.yt.off+.1);
-$('#ytNow').onclick=()=>{if(!song||!song.yt||!yt||!ytOK)return;setOff(yt.getCurrentTime()-song.bars[songFrom]*60/song.bpm);
-  $('#songHint').textContent='Abgeglichen. Jetzt „Tempo“ wählen und Start drücken – Video und Tabs laufen zusammen.';};
+const r3=v=>Math.round(v*1000)/1000;
+// Versatz feiner/gröber: verschiebt Grundlinie und alle Abgleichpunkte
+document.querySelectorAll('#ytSync [data-o]').forEach(b=>b.onclick=()=>{if(!song||!song.yt)return;const d=+b.dataset.o;song.yt.off=r3(song.yt.off+d);(song.yt.an||[]).forEach(a=>a.t=r3(a.t+d));saveSongs();updYtUI();});
+// Video-Tempo von Hand: dreht um den ersten Abgleichpunkt (der Anfang bleibt synchron), weitere Punkte fallen weg
+document.querySelectorAll('#ytSync [data-b]').forEach(b=>b.onclick=()=>{if(!song||!song.yt)return;const a=ytAn()[0],vb=Math.max(20,Math.round((ytVb()+ +b.dataset.b)*10)/10);
+  song.yt.vb=vb;if(a){song.yt.an=[a];song.yt.off=r3(a.t-a.b*60/vb);}saveSongs();updYtUI();});
+$('#ytNow').onclick=()=>{if(!song||!song.yt||!yt||!ytOK)return;const r=running&&!paused,v=r?videoTime():yt.getCurrentTime();
+  let b;if(r){const cb=v2b(v);b=song.bars.reduce((m,x)=>Math.abs(x-cb)<Math.abs(m-cb)?x:m,song.bars[0]);}else b=song.bars[songFrom];
+  let an=(song.yt.an||[]).filter(a=>Math.abs(a.b-b)>.01);an.push({b,t:r3(v)});an.sort((x,y)=>x.b-y.b);
+  // Punkte, die der Reihenfolge widersprechen (Video zurückgespult), verwerfen
+  an=an.filter(a=>a===an.find(q=>q.b===b)||(a.b<b?a.t<v:a.t>v));song.yt.an=an;
+  if(an.length>=2){const f=an[0],l=an[an.length-1];if(l.t>f.t&&l.b>f.b){song.yt.vb=Math.round((l.b-f.b)/(l.t-f.t)*600)/10;}}
+  song.yt.off=r3(an[0].t-an[0].b*60/ytVb());saveSongs();updYtUI();
+  const bar=song.bars.indexOf(b)+1;
+  $('#songHint').textContent=an.length>=2?'Takt '+bar+' abgeglichen · Video-Tempo '+ytVb().toFixed(1).replace('.',','):'Abgeglichen bei Takt '+bar+' – jetzt Start drücken.';};
+$('#ytEins').onclick=()=>{$('#ytNow').click();subtitle('📍 '+$('#songHint').textContent.replace(/ – jetzt Start.*$/,''));clearTimeout(subT1);subT1=setTimeout(()=>subtitle(''),2200);};let subT1=0;
+$('#ytPaste').onclick=async()=>{try{const t=await navigator.clipboard.readText();if(t){$('#ytUrl').value=t.trim();if(ytId(t))$('#ytOk').click();}}catch(e){$('#ytUrl').focus();$('#songHint').textContent='Halte das Feld gedrückt und wähle „Einsetzen“.';}};
+$('#ytHow').onclick=()=>modal('Link aus der YouTube-App','So kopierst du den Link eines Videos:',[
+  {ic:'1',name:'Video in der YouTube-App öffnen',sub:'Unter dem Video auf „Teilen“ tippen',go:()=>{}},
+  {ic:'2',name:'„Link kopieren“ wählen',sub:'Steht in der Reihe der Teilen-Ziele, oft ganz links',go:()=>{}},
+  {ic:'3',name:'Zurück zum Gitarrentrainer',sub:'Auf 📋 tippen – der Link wird eingesetzt und geladen',go:()=>{}}]);
 renderSongs();
 
 // Navigation
