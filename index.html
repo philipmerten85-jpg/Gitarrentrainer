@@ -1265,8 +1265,23 @@ function hit1(ev){
 
 // ---------- Ablauf ----------
 function ytActive(){return src==='song'&&song&&song.yt&&yt&&ytOK&&mode==='tempo';}
-function videoTime(){const now=performance.now(),v=yt.getCurrentTime(),st=yt.getPlayerState();
-  if(v!==vtLast){vtLast=v;vtT=now;}return st===1?vtLast+(now-vtT)/1000*songSpeed:v;}
+// Die Tabs folgen nur echter Videozeit: Läuft Werbung (oder lädt das Video), bleibt die Videozeit stehen –
+// dann wird höchstens 0,9 s weitergerechnet, danach warten die Tabs. Nach der Werbung springt das Video
+// an die gewählte Stelle, falls es stattdessen am Anfang weiterläuft.
+let ytWait=null;
+// Werbung: anderes Video (ID) oder andere Länge als das Hauptvideo
+function ytAd(){try{const d=yt.getVideoData&&yt.getVideoData();if(d&&d.video_id&&song&&song.yt&&d.video_id!==song.yt.id)return true;
+  const L=yt.getDuration&&yt.getDuration();if(yt._dur>0&&L>0&&Math.abs(L-yt._dur)>1.5)return true;}catch(e){}return false;}
+function videoTime(){const now=performance.now(),st=yt.getPlayerState(),ad=ytAd();
+  if(!ad){const v=yt.getCurrentTime();if(v!==vtLast){const moved=vtLast>=0&&Math.abs(v-vtLast)<5;vtLast=v;vtT=now;if(ytWait&&moved)ytMoved(v,now);}}
+  const stuck=ad||st!==1||now-vtT>450;
+  if(ytWait&&running&&!paused){if(stuck){if(!ytWait.since)ytWait.since=now;if(now-ytWait.since>1200&&!ytWait.shown){ytWait.shown=true;subtitle(ad?'📺 Werbung läuft – die Tabs warten':'⏳ Video hält an (Werbung oder Laden) – die Tabs warten');}}
+    else ytWait.since=0;}
+  if(vtLast<0)return ytWait?ytWait.target:0;
+  return st===1&&!ad?vtLast+Math.min(now-vtT,450)/1000*songSpeed:vtLast;}
+function ytMoved(v,now){const w=ytWait;
+  if(!w.ok){if(v<w.target-1.5||v>w.target+6){if(now-w.seekT>1500){w.seekT=now;try{yt.seekTo(w.target,true);yt.playVideo();}catch(e){}vtLast=-1;}return;}w.ok=true;}
+  if(w.shown){w.shown=false;subtitle('');}}
 function ytVb(){return song.yt.vb||song.bpm;}
 function ytAn(){return (song.yt.an||[]).slice().sort((a,b)=>a.b-b.b);}
 // Videozeit → Schlag: zwischen Abgleichpunkten stückweise, außerhalb über Versatz/Video-Tempo
@@ -1293,7 +1308,7 @@ function start(){
   if(finished){if(src==='coach')newCoachRound();else reset();}
   if(!running){running=true;paused=false;keepAwake(true);
     if(mode==='tempo'){t0=performance.now();lastClickBeat=Math.floor(baseBeat)-LEAD-1;
-      if(ytActive()){try{yt.setPlaybackRate(songSpeed);yt.seekTo(Math.max(0,b2v(baseBeat)-2.5),true);yt.playVideo();vtLast=-1;}catch(e){}}}
+      if(ytActive()){const tg=Math.max(0,b2v(baseBeat)-2.5);ytWait={target:tg,ok:false,seekT:performance.now(),since:0,shown:false};try{yt.setPlaybackRate(songSpeed);yt.seekTo(tg,true);yt.playVideo();vtLast=-1;}catch(e){}}}
     else{curStart=performance.now();if(curFree&&curFree.omc&&src==='free'&&!omcT)omcT=performance.now();if(events[idx]&&$('#autoPlay').checked)pluck(events[idx].midi);}
     $('#startBtn').textContent='⏸ Pause';updHud();}
   else if(!paused){paused=true;pauseAt=performance.now();$('#startBtn').textContent='▶ Weiter';if(ytActive())try{yt.pauseVideo();}catch(e){}updHud();}
@@ -2108,7 +2123,7 @@ async function setupYT(){
   if(yt){try{yt.destroy();}catch(e){}}
   w.innerHTML='<div id="ytBox"></div>';ytOK=false;
   yt=new YT.Player('ytBox',{videoId:song.yt.id,playerVars:{playsinline:1,rel:0,modestbranding:1},
-    events:{onReady:()=>{ytOK=true;},onError:()=>{$('#songHint').textContent='Dieses Video lässt sich nicht einbetten. Probier ein anderes.';}}});
+    events:{onReady:()=>{ytOK=true;try{yt._dur=yt.getDuration()||0;}catch(e){}},onStateChange:()=>{try{if(!yt._dur&&!ytAd()){const d=yt.getDuration();if(d>0)yt._dur=d;}}catch(e){}},onError:()=>{$('#songHint').textContent='Dieses Video lässt sich nicht einbetten. Probier ein anderes.';}}});
   yt._vid=song.yt.id;}
 $('#ytBtn').onclick=()=>{$('#ytSearch').href='https://www.google.com/search?tbm=vid&q='+encodeURIComponent((song?song.title+' '+song.artist:'')+' site:youtube.com');ytPanel=!ytPanel;const i=$('#ytIn');i.style.display=ytPanel&&!(song&&song.yt)?'block':'none';if(ytPanel&&song&&song.yt)i.style.display='block';updYtUI();$('#ytUrl').value=song&&song.yt?'https://youtu.be/'+song.yt.id:'';};
 $('#ytOk').onclick=()=>{const id=ytId($('#ytUrl').value);if(!id){$('#songHint').textContent='Das ist kein gültiger YouTube-Link.';return;}
