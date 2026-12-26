@@ -221,6 +221,7 @@ textarea{width:100%;min-height:160px;background:#151210;border:1px solid var(--l
 .srowI small{display:block;color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ring{width:38px;height:38px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center}
 .ring span{width:30px;height:30px;border-radius:50%;background:var(--card);display:flex;align-items:center;justify-content:center;font:700 12px var(--mono);color:var(--text)}
+.srcI{flex-shrink:0;font-size:17px;line-height:1;opacity:.9}
 .fav{background:none;border:0;color:var(--mute);font-size:20px;padding:8px 8px}
 .fav.on{color:#ffd21f}
 .srowI .x{margin-left:0;background:none;border:0;color:var(--mute);font-size:15px;padding:10px 8px;margin:-6px -6px -6px 0;min-width:36px}
@@ -2056,9 +2057,9 @@ function ring(p){const col=p>=90?'#3ddc84':p>=50?'#f2a541':p>0?'#ff5a5a':'#463d3
   return '<span class="ring" style="background:conic-gradient('+col+' '+p*3.6+'deg,#2a241f 0)"><span>'+p+'</span></span>';}
 function songRow(sg){
   const b=document.createElement('div');b.className='srowI';const ms=songMastery(sg),d=songDiff(sg);
-  b.innerHTML=ring(ms.pct)+'<span class="sMain"><b></b><small></small></span><button class="fav" aria-label="Favorit">'+(sg.fav?'★':'☆')+'</button><button class="x" aria-label="Löschen">✕</button>';
+  b.innerHTML=ring(ms.pct)+'<span class="sMain"><b></b><small></small></span>'+(sg.yt?'<span class="srcI" title="'+(sg.yt.file?'Musikdatei hinterlegt':'Video hinterlegt')+'">'+(sg.yt.file?'🎵':'🎬')+'</span>':'')+'<button class="fav" aria-label="Favorit">'+(sg.fav?'★':'☆')+'</button><button class="x" aria-label="Löschen">✕</button>';
   b.querySelector('b').textContent=sg.title;
-  b.querySelector('small').textContent=(sg.artist?sg.artist+' · ':'')+stars(d)+' · '+ms.done+'/'+ms.total+' Takte'+(sg.yt?' · ▶':'')+(sg.tuningStd?'':' · ⚠ '+tuneName(sg.tuning));
+  b.querySelector('small').textContent=(sg.artist?sg.artist+' · ':'')+stars(d)+' · '+ms.done+'/'+ms.total+' Takte'+(sg.tuningStd?'':' · ⚠ '+tuneName(sg.tuning));
   b.onclick=()=>openSong(sg.id);
   const f=b.querySelector('.fav');if(sg.fav)f.classList.add('on');f.onclick=ev=>{ev.stopPropagation();sg.fav=!sg.fav;saveSongs();renderSongs();};
   const x=b.querySelector('.x');x.onclick=ev=>{ev.stopPropagation();
@@ -3255,7 +3256,7 @@ $('#learnBtn').onclick=()=>{if(!song)return;if(extras())openLearn();else openSon
 $('#playBtn').onclick=(o=>()=>{if(isCl()){clListen(.8);return;}o&&o();})($('#playBtn').onclick);
 // Song-Liste: Lernstand statt Tempo-Bewertung, oben „Weiter lernen“
 {const r0=songRow;songRow=function(sg){const b=r0(sg);if(extras())return b;try{const lp=learnPct(sg),sl=secsLearned(sg),rg=b.querySelector('.ring');
-  if(rg)rg.outerHTML=ringL(lp);const sm=b.querySelector('small');sm.textContent=(sg.artist?sg.artist+' · ':'')+sl.n+'/'+sl.t+' Teile gelernt'+(sg.yt?' · 🎬':'')+(sg.tuningStd?'':' · ⚠ '+tuneName(sg.tuning));}catch(e){}return b;};}
+  if(rg)rg.outerHTML=ringL(lp);const sm=b.querySelector('small');sm.textContent=(sg.artist?sg.artist+' · ':'')+sl.n+'/'+sl.t+' Teile gelernt'+(sg.tuningStd?'':' · ⚠ '+tuneName(sg.tuning));}catch(e){}return b;};}
 {const r0=renderSongs;renderSongs=function(){r0();if(extras())return;const tip=$('#songTip'),last=lastSong();tip.innerHTML='';if(!last||!last.events)return;const nx=clNext(last);
   tip.appendChild(tipCard(nx?(nx.review?'WEITER LERNEN · ERST WIEDERHOLEN':'WEITER LERNEN · '+learnPct(last)+' %'):'GELERNT ✓',last.title,nx?nextLabel(last,nx):'Alle Teile sitzen – spiel den ganzen Song',()=>openSongPage(last.id)));};}
 // Fortschritt-Seite: Songs dieser Woche; Coach-Statistik nur mit Zusatz-Übungen
