@@ -44,7 +44,7 @@ main{flex:1;min-height:0;position:relative}
 #vPlay>.stage{flex:1 0 auto}
 /* Song-Fokus */
 .clRow{display:none;flex-direction:column;gap:6px;padding:6px 14px 0}.clRow.on{display:flex}
-#clInfo{display:flex;align-items:baseline;gap:8px;font-size:14px;line-height:1.3}#clInfo b{font-weight:600;flex:1;min-width:0}#clInfo span{color:var(--green);font-weight:700;white-space:nowrap}
+#clInfo{display:flex;align-items:baseline;gap:8px;font-size:14px;line-height:1.3}#clInfo b{font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#clInfo span{color:var(--green);font-weight:700;white-space:nowrap}
 .clB{display:flex;gap:8px}.clB .chip{padding:8px 10px;font-size:14px;flex:1 1 0;white-space:nowrap}
 body:not(.focus) .fOnly{display:none}
 .spT em{display:block;font-style:normal;font-size:13px;color:var(--amber);margin-top:2px}
@@ -86,6 +86,8 @@ body.focus #nav [data-v=coach],body.focus #nav [data-v=lib],body.focus #todayBar
 .big{font-family:var(--mono);font-size:40px;font-weight:700;line-height:1.05}
 #target{color:var(--amber)}
 .pos{font-size:13px;color:var(--mute);font-family:var(--mono)}
+/* Positionszeile: volle Breite, immer genau eine Zeile – sonst springt das Griffbrett beim Spielen */
+.hud>#targetPos{grid-column:1/-1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:1.35em;line-height:1.35em;margin-top:-4px}.hud>div{min-width:0}
 .heard{font-family:var(--mono);font-size:28px;font-weight:700;line-height:1.1}
 .tun{position:relative;height:10px;background:#151210;border:1px solid var(--line);border-radius:6px;margin-top:6px}
 .tun .z{position:absolute;left:40%;width:20%;top:0;bottom:0;background:rgba(95,211,141,.15)}
@@ -3247,6 +3249,7 @@ openSong=function(id){if(!extras()){openSongPage(id);return;}return openSongRaw(
     $('#clInfo span').textContent=c.need>1?'✓ '+c.ok+'/'+c.need:'';
     if(bl&&matchMedia('(max-height:460px)').matches)bl.textContent='‹ '+c.sec.name+' · '+$('#clInfo b').textContent+($('#clInfo span').textContent?' · '+$('#clInfo span').textContent:'');}};}
 addEventListener('resize',()=>{try{updHud();}catch(e){}});
+{const h=document.querySelector('.hud'),tp=$('#targetPos');if(h&&tp)h.appendChild(tp);}
 {const s0=show;show=function(v){if(v!=='play')stopPreview();return s0(v);};}
 $('#learnBtn').onclick=()=>{if(!song)return;if(extras())openLearn();else openSongPage(song.id);};
 $('#playBtn').onclick=(o=>()=>{if(isCl()){clListen(.8);return;}o&&o();})($('#playBtn').onclick);
