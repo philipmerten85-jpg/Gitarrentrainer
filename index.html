@@ -222,6 +222,8 @@ textarea{width:100%;min-height:160px;background:#151210;border:1px solid var(--l
 .ring{width:38px;height:38px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center}
 .ring span{width:30px;height:30px;border-radius:50%;background:var(--card);display:flex;align-items:center;justify-content:center;font:700 12px var(--mono);color:var(--text)}
 .srcI{flex-shrink:0;font-size:17px;line-height:1;opacity:.9}
+.handI{flex-shrink:0;font-size:16px;line-height:1;color:var(--amber)}.handI.guess{opacity:.55}
+.spHand{display:flex;align-items:center;gap:8px;margin:2px 0 10px;font-size:13px;color:var(--mute);background:none;border:0;padding:0;text-align:left;font-family:inherit;cursor:pointer}.spHand b{color:var(--text);font-weight:600}.spHand .handI{font-size:17px}
 .fav{background:none;border:0;color:var(--mute);font-size:20px;padding:8px 8px}
 .fav.on{color:#ffd21f}
 .srowI .x{margin-left:0;background:none;border:0;color:var(--mute);font-size:15px;padding:10px 8px;margin:-6px -6px -6px 0;min-width:36px}
@@ -1865,7 +1867,53 @@ const idb=(()=>{let p=null;const open=()=>p||(p=new Promise((res,rej)=>{try{cons
 function makeSong(score,ti,name,id){
   const c=convertTrack(score,ti),tracks=songTracks(score);
   return {id,title:score.title||name.replace(/\.[^.]+$/,''),artist:score.artist||'',track:score.tracks[ti].name||'Spur '+(ti+1),ti,
-    secs:secsOf(score,c),tracks:tracks.map(t=>({i:t.i,name:t.name,notes:t.notes})),bpm:c.bpm,bars:c.bars.map(x=>+x.toFixed(4)),events:c.events,tuning:c.tuning,tuningStd:c.tuningStd,yt:null};}
+    secs:secsOf(score,c),tracks:tracks.map(t=>({i:t.i,name:t.name,notes:t.notes})),bpm:c.bpm,bars:c.bars.map(x=>+x.toFixed(4)),events:c.events,tuning:c.tuning,tuningStd:c.tuningStd,yt:null,hand:handGuess(c.events,c.bpm,handMarks(score,ti))};}
+// ---------- Plektrum oder Finger? ----------
+// 1) Was die Tab-Datei selbst sagt: Anschlagrichtung ↑↓ (Plektrum), Palm-Mute (fast immer Plektrum),
+//    Finger der rechten Hand p-i-m-a (Finger), Klang der Spur (Nylon → Finger, verzerrt → Plektrum), Spurname.
+function handMarks(score,ti){const m={ps:0,pm:0,rh:0,n:0,prog:-1,name:''};try{const tr=score.tracks[ti],st=tr.staves[0];m.name=tr.name||'';
+  m.prog=tr.playbackInfo?tr.playbackInfo.program:-1;
+  for(const b of st.bars)for(const v of b.voices)for(const bt of v.beats){if(bt.isRest||!bt.notes.length)continue;m.n++;
+    if(bt.pickStroke)m.ps++;if(bt.notes.some(x=>x.isPalmMute))m.pm++;if(bt.notes.some(x=>x.rightHandFinger>=0))m.rh++;}}catch(e){}return m;}
+// 2) Sonst aus dem Spielmuster: übersprungene Saiten im Zusammenklang und Wechselbass sprechen für Finger,
+//    volle Schlag-Akkorde und schnelle Einzeltonläufe für ein Plektrum.
+function handGuess(evs,bpm,m){const why=[],fin=[],pk=[];let F=0,P=0;
+  if(m){const r=k=>m.n?m[k]/m.n:0;
+    if(m.rh>=4){F+=6;fin.push('Fingersatz der rechten Hand (p-i-m-a) in der Tab');}
+    if(m.ps>=6||r('ps')>.15){P+=5;pk.push('Anschlagrichtungen ↑↓ in der Tab');}
+    if(m.pm>=6||r('pm')>.08){P+=3;pk.push('Palm-Mutes');}
+    if(m.prog===24){F+=3;fin.push('Nylongitarre');}
+    if(m.prog===29||m.prog===30){P+=3;pk.push('verzerrte E-Gitarre');}
+    if(/finger|fingerstyle|nylon|classic|klassik|picking/i.test(m.name)){F+=3;fin.push('Spurname „'+m.name+'“');}
+    if(/\bpick|plektr|strum|distort|lead|riff|power/i.test(m.name)){P+=1.5;pk.push('Spurname „'+m.name+'“');}}
+  const multi=evs.filter(e=>e.alts&&e.alts.length);let skip=0,strum=0;
+  for(const e of multi){const ss=[e,...e.alts].map(n=>n.s).sort((a,b)=>a-b);let gap=false;for(let k=1;k<ss.length;k++)if(ss[k]-ss[k-1]>1)gap=true;
+    if(gap&&ss.length<=4)skip++;if(!gap&&ss.length>=4)strum++;}
+  if(multi.length>=8){const sk=skip/multi.length,sr=strum/multi.length;
+    if(sk>.2){F+=Math.min(3,sk*7);fin.push('Bass und Melodie mit übersprungenen Saiten zugleich');}
+    if(sr>.5){P+=Math.min(2,sr*2);pk.push('volle Schlag-Akkorde');}}
+  // Wechselbass: Schläge auf tiefen Saiten, dazwischen hohe Saiten (Travis-Picking)
+  let tb=0,tn=0;const singles=evs.filter(e=>!(e.alts&&e.alts.length>=3));
+  for(let i=1;i<singles.length-1;i++){const e=singles[i],on=Math.abs(e.beat-Math.round(e.beat))<.06;if(!on)continue;tn++;
+    const lo=[e,...(e.alts||[])].some(n=>n.s>=3),nx=singles[i+1];if(lo&&nx&&nx.beat-e.beat<=.55&&nx.s<=2)tb++;}
+  if(tn>=16&&tb/tn>.55){F+=2.5;fin.push('Wechselbass mit Tönen dazwischen');}
+  // schnelle Einzeltöne (16tel ab ~100 BPM) auf derselben Saite
+  let fast=0;const sg1=evs.filter(e=>!e.alts);for(let i=1;i<sg1.length;i++){const d=(sg1[i].beat-sg1[i-1].beat)*60/(bpm||100);if(d>0&&d<.16&&sg1[i].s===sg1[i-1].s&&!sg1[i].tech)fast++;}
+  if(fast>=12&&fast/Math.max(1,sg1.length)>.15){P+=2;pk.push('schnelle Einzeltöne');}
+  const d=F-P,v=d>=1.5?'finger':d<=-1.5?'pick':'?';
+  return {v,sure:Math.abs(d)>=4,why:v==='finger'?fin:v==='pick'?pk:fin.concat(pk)};}
+const PICK_SVG='<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" style="vertical-align:-2px"><path d="M10 19C6 15 2 9.5 2 6.2 2 3.2 6 2 10 2s8 1.2 8 4.2C18 9.5 14 15 10 19z" fill="currentColor"/></svg>';
+function handOf(sg){const h=sg.hand;if(!h)return null;const v=h.user||h.v;return v==='?'?null:{v,sure:!!h.user||h.sure,user:!!h.user};}
+function handIcon(sg){const h=handOf(sg);if(!h)return '';return '<span class="handI'+(h.sure?'':' guess')+'" title="'+(h.v==='pick'?'Plektrum':'Finger')+(h.sure?'':' (vermutlich)')+'">'+(h.v==='pick'?PICK_SVG:'🖐')+'</span>';}
+function handText(sg){const h=handOf(sg);if(!h)return 'Plektrum oder Finger: nicht erkennbar';return (h.user?'':h.sure?'':'Vermutlich ')+(h.v==='pick'?(h.user||h.sure?'Mit Plektrum':'mit Plektrum'):(h.user||h.sure?'Mit den Fingern':'mit den Fingern'));}
+// Lieder ohne diese Angabe nachträglich einschätzen (mit der gespeicherten Tab-Datei, sonst nur aus den Tönen)
+let handBusy=false;
+async function handBackfill(){if(handBusy)return;handBusy=true;let ch=false;
+  try{for(const sg of songs){if(sg.hand||!sg.events||!sg.events.length)continue;let m=null;
+    try{const f=await idb.get(sg.id);if(f){const at=await loadAT();m=handMarks(at.importer.ScoreLoader.loadScoreFromBytes(new Uint8Array(f.buf),new at.Settings()),sg.ti||0);}}catch(e){}
+    sg.hand=handGuess(sg.events,sg.bpm,m);ch=true;await new Promise(r=>setTimeout(r,0));}}
+  finally{handBusy=false;}
+  if(ch){saveSongs();if(view==='songs')renderSongs();else if(view==='song'&&spId){const sg=songs.find(q=>q.id===spId);if(sg)renderSongPage(sg);}}}
 // Gemeinsamer Import für Dateien vom Gerät und aus Google Drive. items: [{name, getBuf, onOk}]
 async function importItems(items,btn,label){
   const err=$('#songErr'),fails=[];let first=null,okN=0;err.textContent='';
@@ -1882,7 +1930,7 @@ async function importItems(items,btn,label){
         const sg=makeSong(score,t.i,it.name,id);
         // gleicher Song schon vorhanden? → ersetzen (Video-Abgleich und Fortschritt behalten)
         const old=songs.find(q=>q.title===sg.title&&q.artist===sg.artist);
-        if(old){sg.yt=old.yt;if(old.ti===sg.ti){sg.mt=old.mt;sg.last=old.last;}songs=songs.filter(q=>q!==old);idb.del(old.id);}
+        if(old){sg.yt=old.yt;if(old.hand&&old.hand.user)sg.hand.user=old.hand.user;if(old.ti===sg.ti){sg.mt=old.mt;sg.last=old.last;}songs=songs.filter(q=>q!==old);idb.del(old.id);}
         songs.unshift(sg);
         if(!saveSongs()){songs.shift();throw new Error('Speicher voll');}
         await idb.put(id,{name:it.name,buf});
@@ -2057,7 +2105,7 @@ function ring(p){const col=p>=90?'#3ddc84':p>=50?'#f2a541':p>0?'#ff5a5a':'#463d3
   return '<span class="ring" style="background:conic-gradient('+col+' '+p*3.6+'deg,#2a241f 0)"><span>'+p+'</span></span>';}
 function songRow(sg){
   const b=document.createElement('div');b.className='srowI';const ms=songMastery(sg),d=songDiff(sg);
-  b.innerHTML=ring(ms.pct)+'<span class="sMain"><b></b><small></small></span>'+(sg.yt?'<span class="srcI" title="'+(sg.yt.file?'Musikdatei hinterlegt':'Video hinterlegt')+'">'+(sg.yt.file?'🎵':'🎬')+'</span>':'')+'<button class="fav" aria-label="Favorit">'+(sg.fav?'★':'☆')+'</button><button class="x" aria-label="Löschen">✕</button>';
+  b.innerHTML=ring(ms.pct)+'<span class="sMain"><b></b><small></small></span>'+(sg.yt?'<span class="srcI" title="'+(sg.yt.file?'Musikdatei hinterlegt':'Video hinterlegt')+'">'+(sg.yt.file?'🎵':'🎬')+'</span>':'')+handIcon(sg)+'<button class="fav" aria-label="Favorit">'+(sg.fav?'★':'☆')+'</button><button class="x" aria-label="Löschen">✕</button>';
   b.querySelector('b').textContent=sg.title;
   b.querySelector('small').textContent=(sg.artist?sg.artist+' · ':'')+stars(d)+' · '+ms.done+'/'+ms.total+' Takte'+(sg.tuningStd?'':' · ⚠ '+tuneName(sg.tuning));
   b.onclick=()=>openSong(sg.id);
@@ -3206,6 +3254,12 @@ function renderSongPage(sg){const P=$('#spPad');P.innerHTML='';const secs=songSe
   h.querySelector('small').textContent=(sg.artist?sg.artist+' · ':'')+sl.n+'/'+sl.t+' Teile gelernt'+(sg.tuningStd?'':' · ⚠ Stimmung '+tuneName(sg.tuning));
   const stl=statLine(sg),em=h.querySelector('em');em.textContent=stl;em.style.display=stl?'':'none';
   P.appendChild(h);$('#spBack').onclick=()=>show('songs');
+  if(sg.hand){const hb=document.createElement('button');hb.className='spHand';const hh=handOf(sg),w=(sg.hand.why||[]).slice(0,2).join(', ');
+    hb.innerHTML=(handIcon(sg)||'❔')+'<span><b></b><br><span class="w"></span></span>';hb.querySelector('b').textContent=handText(sg);
+    hb.querySelector('.w').textContent=sg.hand.user?'Von dir festgelegt · tippen zum Ändern':(w?'Erkannt an: '+w+' · ':'Aus der Tab geschätzt · ')+'tippen zum Ändern';
+    hb.onclick=()=>{const g=sg.hand.v,cyc=g==='pick'?[undefined,'finger','pick']:g==='finger'?[undefined,'pick','finger']:[undefined,'pick','finger'],nx=cyc[(cyc.indexOf(sg.hand.user)+1)%3];
+      if(nx)sg.hand.user=nx;else delete sg.hand.user;saveSongs();renderSongPage(sg);};
+    P.appendChild(hb);}
   const nx=clNext(sg),go=document.createElement('button');go.className='btn pri spGo';
   go.innerHTML=(nx?(nx.review?'▶ Los: erst wiederholen':'▶ Weiter lernen'):'🎸 Ganzen Song spielen')+'<small></small>';
   go.querySelector('small').textContent=nx?(nx.review?nx.sec.name+' aus dem Kopf (ca. 1 Min) · danach geht’s weiter':nextLabel(sg,nx)):'Alle Teile gelernt';
@@ -3298,7 +3352,7 @@ $('#playBtn').onclick=(o=>()=>{if(isCl()){clListen(.8);return;}o&&o();})($('#pla
 // Song-Liste: Lernstand statt Tempo-Bewertung, oben „Weiter lernen“
 {const r0=songRow;songRow=function(sg){const b=r0(sg);if(extras())return b;try{const lp=learnPct(sg),sl=secsLearned(sg),rg=b.querySelector('.ring');
   if(rg)rg.outerHTML=ringL(lp);const sm=b.querySelector('small');sm.textContent=(sg.artist?sg.artist+' · ':'')+sl.n+'/'+sl.t+' Teile gelernt'+(sg.tuningStd?'':' · ⚠ '+tuneName(sg.tuning));}catch(e){}return b;};}
-{const r0=renderSongs;renderSongs=function(){r0();if(extras())return;const tip=$('#songTip'),last=lastSong();tip.innerHTML='';if(!last||!last.events)return;const nx=clNext(last);
+{const r0=renderSongs;renderSongs=function(){r0();setTimeout(handBackfill,300);if(extras())return;const tip=$('#songTip'),last=lastSong();tip.innerHTML='';if(!last||!last.events)return;const nx=clNext(last);
   tip.appendChild(tipCard(nx?(nx.review?'WEITER LERNEN · ERST WIEDERHOLEN':'WEITER LERNEN · '+learnPct(last)+' %'):'GELERNT ✓',last.title,nx?nextLabel(last,nx):'Alle Teile sitzen – spiel den ganzen Song',()=>openSongPage(last.id)));};}
 // Fortschritt-Seite: Songs dieser Woche; Coach-Statistik nur mit Zusatz-Übungen
 {const lad=$('#ladder');if(lad){lad.classList.add('xOnly');const p=lad.previousElementSibling;if(p&&p.classList.contains('sec'))p.classList.add('xOnly');}
