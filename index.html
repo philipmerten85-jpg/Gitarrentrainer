@@ -1086,6 +1086,12 @@ function detectPitch(x,sr){
   return {f:sr/(p+sh),clarity:b};}
 
 let hist=[],stableMidi=null,cents=0,rms=0,rmsSlow=0,onsetFlag=true,lastHitTime=0,lastHitPc=null,lastOnsetBeat=-99,silent=0,silentSince=0,lastJudged=null,freq=0,lastListen=0;
+let pLog=[];
+// gleitende Tonhöhe nach dem Anschlag = Stimme/Gesang, kein gezupfter Ton (der steht sofort). Sprünge zwischen festen Tönen
+// (mehrere Saiten klingen) zählen nicht als Gleiten. Liefert null, solange noch zu wenig Messungen da sind.
+function glideOf(t0){const v=pLog.filter(x=>x.t>=t0+25&&x.t<=t0+260).map(x=>x.mf);if(v.length<5)return null;
+  const b=v[0],d=v.map(x=>{let y=x-b;y-=12*Math.round(y/12);return y;});let small=0,big=0;for(let i=1;i<d.length;i++){const s=Math.abs(d[i]-d[i-1]);if(s<.35)small++;else big++;}
+  const rg=Math.max(...d)-Math.min(...d);return {rg,small,big,n:v.length,glide:rg>.6&&rg<3.5&&big===0&&small>=4};}
 let lastPitchNull=0,D=2,ds=new Float32Array(2048),floorRms=.003,lastOnsetT=0,tunBuf=[],calRun=null;
 const cal=store.get('gt-cal',{a4:440,off:0});
 // Schwelle passt sich automatisch dem Grundrauschen im Raum an; der Regler ist nur noch der Abstand dazu
@@ -1111,6 +1117,7 @@ function listen(){
   const r=detectPitch(ds,ac.sampleRate/D);
   lastPitchNull=r?0:lastPitchNull+1;
   let mf=null;
+  if(r&&r.f>=62&&r.f<=1400){pLog.push({t:performance.now(),mf:69+12*Math.log2(r.f/cal.a4)});if(pLog.length>90)pLog.shift();}
   if(!r||r.f<62||r.f>1400){hist.push(null);rawF.push(null);}
   else{mf=69+12*Math.log2(r.f/cal.a4)-cal.off/100;const m=Math.round(mf);cents=Math.round((mf-m)*100);freq=r.f;hist.push(m);rawF.push(mf);}
   if(rawF.length>4)rawF.shift();
@@ -1138,7 +1145,15 @@ function ago(ms,now){for(let i=sring.length-1;i>=0;i--)if(now-sring[i].t>=ms)ret
 let an2=null,spec=null,nb=0,binHz=1,lowBin=1,sring=[],fluxH=[],lastOn=-1e9,pend=null,onQ=[],onLog=[],noiseSpec=null,noiseN=0,lastExpOn=-1e9,specStart=0;
 function setupSpec(srcNode,sink){an2=ac.createAnalyser();const N2=ac.sampleRate>=32000?8192:4096;an2.fftSize=N2;an2.smoothingTimeConstant=0;srcNode.connect(an2);an2.connect(sink);
   binHz=ac.sampleRate/N2;nb=Math.min(an2.frequencyBinCount,Math.ceil(5200/binHz));lowBin=Math.floor(70/binHz);spec=new Float32Array(an2.frequencyBinCount);sring=[];fluxH=[];pend=null;onQ=[];noiseSpec=null;noiseN=0;specStart=performance.now();}
-function pk(D,f){const lo=Math.max(1,Math.floor(f*.983/binHz)),hi=Math.min(nb-1,Math.ceil(f*1.017/binHz));let m=0;for(let i=lo;i<=hi;i++)if(D[i]>m)m=D[i];return m;}
+// echte eigene Spitze (lokales Maximum) im Fenster um f – nicht bloß der Ausläufer eines Nachbartons (bei tiefen Tönen liegen Halbtöne nur 2 Bins auseinander)
+function ownPk(D,f){const lo=Math.max(1,Math.floor(f*.983/binHz)),hi=Math.min(nb-2,Math.ceil(f*1.017/binHz));for(let i=lo;i<=hi;i++)if(D[i]>0&&D[i]>=D[i-1]&&D[i]>=D[i+1])return true;return false;}
+function pk(D,f){const lo=Math.max(1,Math.floor(f*.983/binHz)),hi=Math.min(nb-2,Math.ceil(f*1.017/binHz));let m=0,bi=-1;for(let i=lo;i<=hi;i++)if(D[i]>m){m=D[i];bi=i;}
+  if(bi<0||!(m>0))return m;
+  // bei tiefen Tönen liegen Halbtöne nur 1–2 Messpunkte auseinander: wahre Spitzenfrequenz zwischen den Punkten schätzen;
+  // liegt sie beim Nachbarton, zählt der Wert hier nur schwach (sonst sehen F# und G in E-Moll gleich stark aus)
+  let j=bi;while(j<nb-2&&D[j+1]>D[j])j++;while(j>1&&D[j-1]>D[j])j--;
+  const a=D[j-1],b=D[j],c=D[j+1],dn=a-2*b+c,off=dn<0?Math.max(-.5,Math.min(.5,.5*(a-c)/dn)):0,fi=(j+off)*binHz;
+  return Math.abs(fi/f-1)>.03?m*.35:m;}
 const HW=[1,.9,.8,.7,.6,.5,.45,.4];
 // Grundton-Gewicht je Saite: tiefe Saiten haben am Handy-Mikro kaum Grundton
 const H1S=[1,.9,.8,.6,.45,.35];
@@ -1248,7 +1263,12 @@ function finP(P,exp){
       // Wurde dieser Ton NEU angeschlagen? Seine eigenen Obertöne müssen gegenüber vor dem Anschlag deutlich zulegen –
       // eine noch klingende Saite plus Greif-/Anschlaggeräusch reicht nicht
       const fresh=(m,k)=>{const f=fOf(m),na=Math.max(1,P.na||1);let up=0;for(let h=1;h<=4;h++){const fh=h*f*Math.sqrt(1+.00008*h*h),a=pk(P.acc,fh)/na,b=pk(P.pre,fh);if(a>k*b&&a>0)up++;}return up>=2;};
+      // Ton statt Rauschen: an den Obertönen klare Spitzen über dem Umfeld (ein Quietschen/Rascheln hebt alles gleichmäßig an)
+      const tonal=m=>{const f=fOf(m);let ok=0;for(let h=1;h<=4;h++){const fh=h*f*Math.sqrt(1+.00008*h*h),c=fh/binHz,v=[];
+          for(let i=Math.floor(c*.94);i<=Math.ceil(c*1.06);i++)if(Math.abs(i/c-1)>.025&&i>0&&i<nb)v.push(P.acc[i]);
+          v.sort((a,b)=>a-b);const md=v.length?v[v.length>>1]:0;if(pk(P.acc,fh)>3*md+1e-9)ok++;}return ok>=2;};
       const ex=[];for(const t of exp){if(!t.ch&&!fresh(t.m,weak?1:.3))continue;
+        if(!t.ch&&weak&&!tonal(t.m))continue;
         if(!t.ch&&Math.abs(win[0].m-t.m)===1&&(!weak||win[0].s>tmpl(P.acc,t.m,t.s)*.9))continue;   // klar erkannter Nachbar-Halbton: daneben gegriffen, nicht „auch ein bisschen richtig“
         if(!t.ch&&weak&&!(playLvl>0&&P.peak>=.65*playLvl))continue;const v=tmpl(P.acc,t.m,t.s),f=fOf(t.m),lo=Math.max(pk(P.acc,f),pk(P.acc,2*f));const sd=win[0].m-t.m,sub=[12,19,24,28].includes(sd),subT=sd===12?.3:.06;   // lautester Ton ist ein Oberton des erwarteten → dessen Grundton muss selbst deutlich da sein
         if(v>=(weak?.6:.8)*mx&&harmShare(P.acc,t.m)>=(weak?.15:.3)&&lo>0&&(!sub||lo>=subT*pk(P.acc,fOf(win[0].m)))){ex.push(t.m);continue;}
@@ -1258,7 +1278,7 @@ function finP(P,exp){
         // dieselbe Saite nochmal angeschlagen, während sie noch klingt (z. B. Melodie auf leeren Saiten): der Ton steigt nur wenig an.
         // Zählt bei einem kräftigen, klaren Anschlag, wenn der erwartete Ton eben noch klang und deutlich mit ansteigt
         if(recent.some(m=>pc(m)===pc(t.m))&&playLvl>0&&P.peak>=.5*playLvl&&v>=.5*mx&&harmShare(P.acc,t.m)>=.15&&lo>=.3*pk(P.acc,fOf(win[0].m))&&![12,19,24,28].includes(t.m-win[0].m))ex.push(t.m);}
-      const r={t:P.t,beat:P.beat,notes:weak?[]:win.map(x=>x.m),exp:ex,top:weak?null:win[0].m,peak:P.peak,weak,acc:P.acc,h1:(()=>{const f=fOf(win[0].m);let mx=0;for(let h=1;h<=6;h++)mx=Math.max(mx,pk(P.acc,h*f*Math.sqrt(1+.00008*h*h)));return mx>0?pk(P.acc,f)/mx:0;})()};
+      const r={pre:P.pre,na:P.na||1,t:P.t,beat:P.beat,notes:weak?[]:win.map(x=>x.m),exp:ex,top:weak?null:win[0].m,peak:P.peak,weak,acc:P.acc,h1:(()=>{const f=fOf(win[0].m);let mx=0;for(let h=1;h<=6;h++)mx=Math.max(mx,pk(P.acc,h*f*Math.sqrt(1+.00008*h*h)));return mx>0?pk(P.acc,f)/mx:0;})()};
       onQ.push(r);onLog.push(r);if(onLog.length>12)onLog.shift();}
 // Akkord: Der Anschlag muss zum GANZEN Griff passen – nicht bloß einen gemeinsamen Ton haben.
 // 1) fast alle Tonklassen des Akkords sind neu angeschlagen, 2) kein kräftiger fremder Ton (z. B. leere Saiten beim Umgreifen),
@@ -1271,6 +1291,12 @@ function chordMatch(r,ev,prev){if(!ev||!r.acc)return false;
   if(!r.weak&&r.top!=null&&tg.length>=3){const others=tg.map(t=>t.midi).filter(m=>pc(m)!==pc(r.top)&&!HARM.includes(m-r.top)&&!HARM.includes(r.top-m));
     if(others.length&&lowShare(r.acc,others)<.06&&harmShare(r.acc,r.top)>=.55)return false;}
   if(combShare(r.acc,tg.map(t=>t.midi).concat(oct?tg.slice(-2).map(t=>t.midi+12):[]))<.35)return false;
+  // wirklich neu angeschlagen? Bei mehreren Akkordtönen müssen Grundton/erste Obertöne ansteigen – Geräusche (Greifen, Handy-
+  // Lautstärkeregelung) heben nur die hohen Obertöne an, und ein nachklingender Akkord sähe sonst aus wie neu gespielt
+  if(r.pre){let fr=0;const seen=new Set();for(const t of tg){const c=pc(t.midi);if(seen.has(c))continue;const f=fOf(t.midi);let up=0;
+      for(let h=1;h<=4;h++){const fh=h*f*Math.sqrt(1+.00008*h*h);if(fh>1600)break;const a=pk(r.acc,fh)/r.na,b=pk(r.pre,fh);if(a>.3*b&&a>0)up++;}
+      if(up>=2){fr++;seen.add(c);}}
+    if(fr<Math.min(2,pcs.size))return false;}
   const {sc,mx}=noteScores(r.acc);if(!(mx>0))return false;
   const S=m=>{const x=sc[m-38];return x?x.s/mx:0;};
   // Oktave egal nur für die tiefsten Saiten (dünnes Handy-Mikro); sonst würden Obertöne anderer Akkorde als Akkordton durchgehen
@@ -1282,7 +1308,13 @@ function chordMatch(r,ev,prev){if(!ev||!r.acc)return false;
   // erklärt: Oberton eines klingenden Akkordtons – oder „Unterton“, dessen Obertöne genau auf Akkordtöne fallen (Rechen-Artefakt)
   const bass=Math.min(...tg.map(t=>t.midi));
   // Töne unter dem tiefsten Akkordton: meist Rechen-Artefakt (Obertöne fallen ins Raster) oder mitgestreifte tiefe Saite – kein Grund zur Ablehnung
-  const isF=m=>m>=bass-1&&!pcs.has(pc(m))&&!tg.some(t=>lvl[t.midi]>=.2&&(HARM.includes(m-t.midi)||[12,19,24,28,31].includes(t.midi-m)));
+  // „Phantom“: die Energie dieses Tons steckt fast ganz in Frequenzen, die auch Obertöne der Akkordtöne sind (z. B. F# in E-Moll
+  // aus den Obertönen von H und E bei Nylon/Handy-Mikro) – dann ist er nicht wirklich gespielt
+  const hf=[];for(const t of tg){const f=fOf(t.midi);for(let h=1;h<=8;h++)hf.push(h*f*Math.sqrt(1+.00008*h*h));}
+  const phantom=m=>{const f=fOf(m);let all=0,ex=0;for(let h=1;h<=5;h++){const fh=h*f*Math.sqrt(1+.00008*h*h);if(fh>2400)break;const e=pk(r.acc,fh);all+=e;if(hf.some(x=>Math.abs(x/fh-1)<.025))ex+=e;}return all>0&&ex>=.6*all;};
+  // echter Gitarrenton hat Obertöne: fast nur Grundfrequenz und kaum Oktave/Quinte darüber = Ausläufer eines Nachbartons
+  const struct=m=>{const f=fOf(m),h1=pk(r.acc,f),h23=pk(r.acc,2*f*1.00016)+pk(r.acc,3*f*1.00036);return m>=72||h23>=.25*h1;};
+  const isF=m=>m>=bass-1&&!pcs.has(pc(m))&&!tg.some(t=>lvl[t.midi]>=.2&&(HARM.includes(m-t.midi)||[12,19,24,28,31].includes(t.midi-m)))&&!phantom(m)&&(ownPk(r.acc,fOf(m))||ownPk(r.acc,2*fOf(m)*1.00016))&&struct(m);
   // nur eigenständige Töne zählen (lokales Maximum): Nachbar-Halbtöne eines Akkordtons sind bloß Frequenz-Überlauf
   const own=i=>sc[i].s>(sc[i-1]?sc[i-1].s:0)&&sc[i].s>(sc[i+1]?sc[i+1].s:0);
   for(let i=0;i<sc.length;i++)if(sc[i].s>=.55*mx&&own(i)&&isF(sc[i].m))foreign++;
@@ -1424,11 +1456,15 @@ function tick(){
           const isCh=!!(ev.alts&&ev.alts.length>=2);
           if(isCh&&r.t-lastUsedOn<300)continue;
           if(r.weak&&r.t-lastUsedOn<400)continue;
-          if(!isCh&&r.t-lastUsedOn<300&&lastUsedPk&&(r.peak||0)<.6*lastUsedPk)continue;   // leiser Mitklang (gestreifte Nachbarsaite) direkt nach einem Treffer         // schwacher Schein-Anschlag direkt nach einem Treffer (Nachschwingen, Loslassen)          // ein Strum kann zwei Anschläge auslösen – zählt trotzdem nur einmal
+          if(!isCh&&r.t-lastUsedOn<300&&lastUsedPk&&(r.peak||0)<.6*lastUsedPk)continue;
+          // nach einem Akkord: die letzten Saiten desselben Strums (bis ~¼ s später) sind kein neuer Einzelton, wenn er im Akkord steckt
+          {const pv=events[idx-1];if(!isCh&&pv&&pv.alts&&pv.alts.length>=2&&r.t-lastUsedOn<260&&[pv,...pv.alts].some(t=>pc(t.midi)===pc(ev.midi)))continue;}   // leiser Mitklang (gestreifte Nachbarsaite) direkt nach einem Treffer         // schwacher Schein-Anschlag direkt nach einem Treffer (Nachschwingen, Loslassen)          // ein Strum kann zwei Anschläge auslösen – zählt trotzdem nur einmal
           // derselbe Akkord nochmal: nur ein neuer, kräftiger Anschlag zählt (Nachschwingen des vorigen erzeugt sonst einen Schein-Anschlag)
           if(isCh&&sameChord(ev,events[idx-1])&&(r.t-lastUsedOn<450||(r.peak||0)<.6*Math.max(lastUsedPk,playLvl*.8)))continue;
           // Im Übungsmodus geht es pro Anschlag höchstens EINEN Ton weiter – kein Vorspringen, kein Nachziehen
-          if(lvlRef&&(r.peak||0)<.45*lvlRef&&evMatch(r,ev,events[idx-1])){if(!quietMatch(r,now))continue;}   // zu leise für deine Gitarre: eher Hintergrund
+          if(lvlRef&&(r.peak||0)<.15*lvlRef&&evMatch(r,ev,events[idx-1])){if(!quietMatch(r,now))continue;}   // zu leise für deine Gitarre: eher Hintergrund
+          // Einzelton: gleitet die Tonhöhe direkt danach (Stimme, Gesang, Fernseher)? Kurz auf genug Messungen warten
+          if(!isCh&&!r.soft&&evMatch(r,ev,events[idx-1])){const g=glideOf(r.t+micLat);if(g===null&&now-(r.t+micLat)<350){onQ.unshift(r);break;}if(g&&g.glide)continue;}
           if(evMatch(r,ev,events[idx-1])){lastUsedOn=r.t;lastUsedPk=r.peak||0;aheadT=0;learnLvl(r.peak);hitCurrent(false);done=true;}
           else if(isCh)continue;
           else if(onsetMatches(r,events[idx+1]))continue;   // schon den nächsten Ton gespielt: zählt nicht, ist aber auch kein Fehlgriff
