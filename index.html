@@ -1101,7 +1101,7 @@ function listen(){
   if(rms<th){const a=1-Math.pow(.97,fr);floorRms=Math.max(.00003,floorRms*(1-a)+rms*a);if(!silent)silentSince=now;silent++;if(now-silentSince>=35)onsetFlag=true;}
   else{// Grundrauschen darf nur steigen, wenn kein Ton zu erkennen ist (Lüfter, Straße) – nie wegen nachklingender Saiten.
        // Früher stieg es bei Dauerklang ~5 %/s, bis kein Anschlag mehr über die Schwelle kam.
-       if(lastPitchNull>=8&&!(playLvl&&floorRms>playLvl*.08))floorRms=Math.min(floorRms*Math.pow(1.0008,fr),.02);
+       if((lastPitchNull>=8||now-lastHitTime>4000)&&!(lvlRef&&floorRms>lvlRef*.12)&&!(playLvl&&floorRms>playLvl*.08))floorRms=Math.min(floorRms*Math.pow(1.0008,fr),.02);
        if(!useOnset()&&rmsSlow>0&&rms>rmsSlow*1.5&&now-lastHitTime>140){onsetFlag=true;lastOnsetBeat=curBeat();lastOnsetT=now;}
        if(silent&&now-silentSince>=35){lastOnsetBeat=curBeat();lastOnsetT=now;}silent=0;}
   {const a=1-Math.pow(.85,fr);rmsSlow=rmsSlow*(1-a)+rms*a;}decayLvl(now);
@@ -1160,7 +1160,13 @@ let playLvl=0,lvlT=0;
 // gelernte Anschlagstärke: ein einzelner sehr lauter Anschlag zieht sie nur begrenzt hoch
 // typische Anschlagstärke = Median der letzten 9 erkannten Töne: einzelne laute Akzente verschieben ihn kaum
 let lvlHist=[];
-function learnLvl(p){if(!p)return;lvlHist.push(p);if(lvlHist.length>9)lvlHist.shift();const s=[...lvlHist].sort((a,b)=>a-b);playLvl=lvlHist.length>=3?s[s.length>>1]:Math.min(...lvlHist)*.7;}
+// typische Anschlagstärke, die NICHT wieder vergessen wird: Treffer müssen davon mindestens ~⅓ erreichen.
+// Deine Gitarre direkt vorm Handy ist viel lauter als Musik, Fernseher oder Stimmen im Raum – die zählen so nicht mehr.
+let lvlRef=0,refHist=[],quietOk=[];
+function learnRef(p){if(!p)return;refHist.push(p);if(refHist.length>9)refHist.shift();const s=[...refHist].sort((a,b)=>a-b);lvlRef=s[s.length>>1];}
+// leise, aber richtig: dreimal in kurzer Folge → du spielst wohl wirklich leiser, Grenze senken
+function quietMatch(r,now){quietOk=quietOk.filter(t=>now-t<6000);quietOk.push(now);if(quietOk.length>=2){lvlRef=Math.max(r.peak||0,lvlRef*.5);refHist=refHist.map(x=>Math.min(x,lvlRef*1.2));quietOk=[];return true;}return false;}
+function learnLvl(p){if(!p)return;learnRef(p);lvlHist.push(p);if(lvlHist.length>9)lvlHist.shift();const s=[...lvlHist].sort((a,b)=>a-b);playLvl=lvlHist.length>=3?s[s.length>>1]:Math.min(...lvlHist)*.7;}
 // … und wenn länger nichts erkannt wurde, sinkt sie wieder (sonst hängt die App nach lauten Anschlägen fest)
 function decayLvl(now){const dt=lvlT?Math.min(.2,(now-lvlT)/1000):0;lvlT=now;if(playLvl&&now-lastHitTime>2500){playLvl*=Math.pow(.7,dt);if(playLvl<.002){playLvl=0;lvlHist=[];}}}
 function baseGate(){const k=+$('#sens').value/15;return Math.max(.0011*k*k,floorRms*3.5*k);}   // ob es wirklich der Ton ist, prüft danach das Obertonmuster
@@ -1215,7 +1221,7 @@ function specStep(now){
       const a=tmpl(cur,t.m,t.s),b=tmpl(old,t.m,t.s),nz=tmpl(noiseSpec,t.m,t.s);
       const Dd=new Float32Array(nb);for(let i=0;i<nb;i++){const d=cur[i]-old[i];if(d>0)Dd[i]=d;}
       if(up>=2&&a>b*1.9&&a>nz*5&&harmShare(Dd,t.m)>=.4){lastExpOn=now;lastOn=now;lastOnsetT=now;lastOnsetBeat=curBeat();
-        const r={t:now-60-micLat,beat:curBeat()-(60+micLat)/1000*bpm/60,notes:[t.m],exp:[t.m],top:t.m,soft:true};onQ.push(r);onLog.push(r);if(onLog.length>12)onLog.shift();break;}}}
+        const r={t:now-60-micLat,beat:curBeat()-(60+micLat)/1000*bpm/60,notes:[t.m],exp:[t.m],top:t.m,soft:true,peak:rms};onQ.push(r);onLog.push(r);if(onLog.length>12)onLog.shift();break;}}}
   if(pend){pend.n++;if(rms>pend.peak)pend.peak=rms;
     // Zuwachs gegenüber vor dem Anschlag aufsummieren (Frames 3–9 ≈ 50–150 ms)
     if(now-pend.t0>=45){pend.na=(pend.na||0)+1;for(let i=0;i<nb;i++){const d=cur[i]-pend.pre[i];if(d>0)pend.acc[i]+=d;}}
@@ -1422,6 +1428,7 @@ function tick(){
           // derselbe Akkord nochmal: nur ein neuer, kräftiger Anschlag zählt (Nachschwingen des vorigen erzeugt sonst einen Schein-Anschlag)
           if(isCh&&sameChord(ev,events[idx-1])&&(r.t-lastUsedOn<450||(r.peak||0)<.6*Math.max(lastUsedPk,playLvl*.8)))continue;
           // Im Übungsmodus geht es pro Anschlag höchstens EINEN Ton weiter – kein Vorspringen, kein Nachziehen
+          if(lvlRef&&(r.peak||0)<.45*lvlRef&&evMatch(r,ev,events[idx-1])){if(!quietMatch(r,now))continue;}   // zu leise für deine Gitarre: eher Hintergrund
           if(evMatch(r,ev,events[idx-1])){lastUsedOn=r.t;lastUsedPk=r.peak||0;aheadT=0;learnLvl(r.peak);hitCurrent(false);done=true;}
           else if(isCh)continue;
           else if(onsetMatches(r,events[idx+1]))continue;   // schon den nächsten Ton gespielt: zählt nicht, ist aber auch kein Fehlgriff
@@ -1761,9 +1768,9 @@ function renderOv(){
   $('#ovTitle').textContent=(src==='song'&&song?song.title:(curFree&&src==='free'?curFree.name:'Coach-Runde'))+' · '+B.length+' Takte';
   const fing=$('#fing').checked,m=src==='song'&&song?mArr(song):null;
   for(let r0=0;r0<B.length;r0+=per){
-    const c=document.createElement('canvas');c.className='ovRow';c.style.height='132px';box.appendChild(c);
+    const hasCh=events.some(e=>e.cname);const c=document.createElement('canvas');c.className='ovRow';c.style.height=(hasCh?148:132)+'px';box.appendChild(c);
     const g=c.getContext('2d'),rr0=fit(c,g),w=rr0.width,h=rr0.height;
-    const L=22,bw=(w-L-6)/per,top=26,gp=13,bot=top+5*gp;
+    const L=22,bw=(w-L-6)/per,top=hasCh?42:26,gp=13,bot=top+5*gp;
     g.fillStyle='#120f0d';g.fillRect(0,0,w,h);
     g.textAlign='center';g.textBaseline='middle';g.font='700 10px '+UIF;g.fillStyle='#bcb0a4';
     for(let s=0;s<6;s++){g.fillText(STR_NAMES[s],10,top+s*gp);g.strokeStyle='rgba(238,228,216,'+(.35+s*.06)+')';g.lineWidth=1+s*.25;g.beginPath();g.moveTo(L,top+s*gp);g.lineTo(L+bw*Math.min(per,B.length-r0),top+s*gp);g.stroke();}
@@ -1772,6 +1779,9 @@ function renderOv(){
       g.strokeStyle='rgba(239,230,220,.45)';g.lineWidth=1.5;g.beginPath();g.moveTo(x0,top);g.lineTo(x0,bot);g.stroke();
       const mv=m?(m[bi]||0):null;g.fillStyle=mv===null?'#bcb0a4':mv>=.9?'#3ddc84':mv>=.5?'#f2a541':mv>0?'#ff5a5a':'#8f847a';g.textAlign='left';g.font='700 11px '+UIF;g.fillText(String(bi+1),x0+3,9);g.textAlign='center';
       const evs=events.filter(e=>e.beat>=bs-1e-6&&e.beat<be-1e-6);
+      // Akkordnamen über den Saiten: neuer Akkord kräftig, am Taktanfang weiterklingender Akkord blass
+      if(hasCh){let lastX=-99;evs.forEach((e,j)=>{if(!e.cname||(!e.cfirst&&j>0))return;const x=Math.max(x0+14,X(e.beat));if(x-lastX<26)return;lastX=x;
+        g.font=(e.cfirst?'800 13px ':'700 12px ')+UIF;g.fillStyle=e.cfirst?'#f2a541':'rgba(242,165,65,.45)';g.textAlign='center';g.fillText(e.cname,x,22);});}
       // Bögen/Slides
       evs.forEach((e,j)=>{const p=events[events.indexOf(e)-1];if(!e.tech||!p||p.s!==e.s||p.beat<bs-1e-6)return;const x1=X(p.beat),x2=X(e.beat),y=top+e.s*gp;g.strokeStyle='#7cc4f2';g.lineWidth=1.5;g.beginPath();
         if(e.tech==='h'||e.tech==='p'){g.moveTo(x1+4,y-7);g.quadraticCurveTo((x1+x2)/2,y-15,x2-4,y-7);}else{g.moveTo(x1+5,y+(e.tech==='/'?3:-3));g.lineTo(x2-5,y+(e.tech==='/'?-3:3));}g.stroke();});
