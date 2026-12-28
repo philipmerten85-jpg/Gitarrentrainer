@@ -1092,7 +1092,7 @@ function detectPitch(x,sr){
   return {f:sr/(p+sh),clarity:b};}
 
 let hist=[],stableMidi=null,cents=0,rms=0,rmsSlow=0,onsetFlag=true,lastHitTime=0,lastHitPc=null,lastOnsetBeat=-99,silent=0,silentSince=0,lastJudged=null,freq=0,lastListen=0;
-let pLog=[];
+let pLog=[],pvPk=0;
 // Übungs-Mitschnitt: Protokoll (Zeit in ms ab Aufnahmebeginn, passend zur Tonspur)
 let ses=null;function SL(o,tm){if(ses&&ses.p0)ses.log.push([Math.round((tm||performance.now())-ses.p0),o]);}
 // gleitende Tonhöhe nach dem Anschlag = Stimme/Gesang, kein gezupfter Ton (der steht sofort). Sprünge zwischen festen Tönen
@@ -1414,7 +1414,7 @@ function start(){
     else{curStart=performance.now();if(curFree&&curFree.omc&&src==='free'&&!omcT)omcT=performance.now();if(events[idx]&&$('#autoPlay').checked)pluck(events[idx].midi);}
     $('#startBtn').textContent='⏸ Pause';updHud();}
   else if(!paused){paused=true;pauseAt=performance.now();$('#startBtn').textContent='▶ Weiter';if(ytActive())try{yt.pauseVideo();}catch(e){}updHud();}
-  else{paused=false;if(ytActive())try{yt.playVideo();}catch(e){}const d=performance.now()-pauseAt;if(mode==='tempo')t0+=d;curStart+=d;$('#startBtn').textContent='⏸ Pause';updHud();}}
+  else{paused=false;{const n=performance.now();for(let i=onQ.length-1;i>=0;i--)if(n-onQ[i].t>700)onQ.splice(i,1);}if(ytActive())try{yt.playVideo();}catch(e){}const d=performance.now()-pauseAt;if(mode==='tempo')t0+=d;curStart+=d;$('#startBtn').textContent='⏸ Pause';updHud();}}
 function flash(k){const st=$('#stage');st.classList.add(k);clearTimeout(flash['t'+k]);flash['t'+k]=setTimeout(()=>st.classList.remove(k),220);}
 // Nachklingende Saiten, Obertöne (Oktave, Quinte darüber) und Anschlaggeräusche sind kein Fehlgriff
 let lastUsedPk=0,wrongPend=null,wrongCand=null,recent=[],lastUsedOn=0,stableSince=0,aheadT=0;
@@ -1453,10 +1453,17 @@ function hitCurrent(manual){
 setInterval(listen,window.__LR||15);
 function tick(){
   const now=performance.now(),dt=Math.min(.25,(now-lastTick)/1000);lastTick=now;
+  // pausiert (z. B. nach kurzem App-Wechsel) und du spielst im Warten-Modus klar den richtigen Ton → einfach weitermachen
+  if(running&&paused&&mode==='wait'&&micOn&&onQ.length&&now>clMute&&!demo){const ev=events[idx];
+    for(let i=onQ.length-1;i>=0;i--)if(now-onQ[i].t>700)onQ.splice(i,1);
+    if(ev&&onQ.some(r=>!r.weak&&r.t>lastUsedOn&&evMatch(r,ev,events[idx-1]))){start();const tx='▶ Weiter – du spielst ja schon';subtitle(tx);setTimeout(()=>{if($('#sub span').textContent===tx)subtitle('');},2000);}}
   if(running&&!paused){
     addTime(dt);
     if(mode==='wait'){
       if(curFree&&curFree.omc&&src==='free'&&omcT&&now-omcT>60000){finish();requestAnimationFrame(tick);return;}
+      // Vorspielen: lautesten Pegel merken; danach weiter weghören, bis der Nachklang aus dem Lautsprecher abgeklungen ist (max. 2,5 s)
+      if(now<clMute)pvPk=Math.max(pvPk,rms);
+      else if(pvPk){if(rms>Math.max(pvPk*.22,gate()*1.5)&&now<clMute+2500)clMute=now+20;else{pvPk=0;onQ.length=0;lastUsedOn=now;}}
       const ev=now<clMute?null:events[idx];
       if(ev&&useOnset()){
         let done=false;if(now<clMute)onQ.length=0;   // App spielt gerade selbst vor
@@ -3505,9 +3512,11 @@ function sesStop(){if(!ses)return;const r=ses;ses=null;clearInterval(sesIv);try{
   const file=new File([head,...r.ch,tail],name,{type:'audio/wav'});const sec=Math.round(r.n/r.sr),flags=r.log.filter(x=>x[1].k==='flag').length;
   const m=document.createElement('div');m.className='modal on';m.innerHTML='<div class="mbox"><h3>Mitschnitt fertig</h3><div style="font-size:14px;line-height:1.5;margin-bottom:12px">'+Math.floor(sec/60)+':'+pad(sec%60)+' Min, '+(file.size/1048576).toFixed(1).replace('.',',')+' MB, '+flags+' × ⚑ markiert.<br>Bitte in <b>Google Drive</b> sichern (Teilen → Drive) und Claude Bescheid sagen.</div><button class="btn pri" style="width:100%" id="sesShare">In Google Drive sichern …</button><button class="btn" style="width:100%;margin-top:8px" id="sesX">Schließen</button></div>';
   document.body.appendChild(m);
-  m.querySelector('#sesShare').onclick=async()=>{try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return;}}catch(e){if(e&&e.name==='AbortError')return;}
-    const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);};
-  m.querySelector('#sesX').onclick=()=>{if(confirm('Mitschnitt wirklich verwerfen, ohne zu sichern?'))m.remove();};}
+  // gesichert = Teilen-Menü wurde mit einem Ziel abgeschlossen (bzw. Datei heruntergeladen); nur dann ohne Nachfrage schließen
+  let saved=false;const done=()=>{saved=true;const b=m.querySelector('#sesShare');b.textContent='✓ Weitergegeben – nochmal teilen …';b.classList.remove('pri');m.querySelector('#sesX').classList.add('pri');m.querySelector('#sesX').textContent='Fertig';};
+  m.querySelector('#sesShare').onclick=async()=>{try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});done();return;}}catch(e){if(e&&e.name==='AbortError')return;}
+    const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);done();};
+  m.querySelector('#sesX').onclick=()=>{if(saved||confirm('Der Mitschnitt wurde noch nicht weitergegeben. Trotzdem schließen und verwerfen?'))m.remove();};}
 function sesLbl(){const on=!!ses;$('#sesGo').textContent=on?'⏹ Mitschnitt beenden':'🔴 Mitschnitt starten';
   const b=$('#sesBtn');b.innerHTML=on?'⏹<span class="lbl"> Mitschnitt</span>':'🔴<span class="lbl"> Mitschneiden</span>';b.classList.toggle('pri',on);
   const c=$('#clRec');c.innerHTML=on?'⏹<span class="t"> Stopp</span>':'🔴<span class="t"> Mitschnitt</span>';c.classList.toggle('pri',on);}
