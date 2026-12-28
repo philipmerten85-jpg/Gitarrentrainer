@@ -352,6 +352,7 @@ nav button.on{color:var(--amber)}
       <div class="seg" id="practSeg"><button data-p="all" class="on">🎸 Alles</button><button data-p="rhy">🥁 Rhythmus</button><button data-p="chords">✋ Akkorde</button></div>
       <button class="chip" id="demoBtn" aria-label="Vormachen">▶<span class="lbl"> Vormachen</span></button>
       <button class="chip" id="learnBtn">🎓 Lernen</button>
+      <button class="chip" id="sesBtn" title="Üben mitschneiden für Claude">🔴<span class="lbl"> Mitschneiden</span></button>
       <button class="chip" id="optBtn" title="Weitere Optionen">⚙</button>
     </div>
     <div class="clRow" id="clRow"><div id="clInfo"></div><div class="clB"><button class="chip" id="clHear" aria-label="Stück anhören">🔊<span class="t"> Anhören</span></button><button class="chip" id="clSlow" aria-label="Langsam anhören">🐢<span class="t"> Langsam</span></button><button class="chip" id="clAgain" aria-label="Von vorn">⏮<span class="t"> Von vorn</span></button></div></div>
@@ -485,6 +486,11 @@ E|-----------------------------|</textarea>
     </div>
     <div class="card" style="font-size:13px;color:var(--mute);line-height:1.5">
       <b style="color:var(--text)">Als App aufs iPhone:</b> Seite in Safari öffnen → Teilen-Symbol → „Zum Home-Bildschirm“. Dann startet der Trainer im Vollbild wie eine App.
+    </div>
+    <div class="sec">Übung mitschneiden für Claude</div>
+    <div class="card" style="font-size:14px;line-height:1.5">
+      <div style="color:var(--mute);font-size:13px;margin-bottom:8px">Nimmt beim ganz normalen Üben auf, was das Mikro hört – zusammen mit dem, was die App erwartet, erkannt und abgelehnt hat. Tippe beim Spielen auf <b>⚑</b>, wenn etwas nicht stimmt (Ton nicht erkannt, von allein weiter …). Am Ende in Google Drive sichern; Claude spielt die Aufnahme dann Ton für Ton nach. Höchstens 12 Minuten.</div>
+      <button class="btn pri" id="sesGo" style="width:100%">🔴 Mitschnitt starten</button>
     </div>
     <div class="sec">Testaufnahme für Claude</div>
     <div class="card" style="font-size:14px;line-height:1.5">
@@ -1043,7 +1049,7 @@ async function startMic(){
   try{ac.resume();}catch(e){}
   const s=ac.createMediaStreamSource(stream);micSrcNode=s;analyser=ac.createAnalyser();analyser.fftSize=4096;buf=new Float32Array(4096);
   const mute=ac.createGain();mute.gain.value=0;
-  s.connect(analyser);analyser.connect(mute).connect(ac.destination);setupSpec(s,mute);
+  s.connect(analyser);analyser.connect(mute).connect(ac.destination);setupSpec(s,mute);if(ses)sesAttach();
   D=ac.sampleRate>30000?2:1;ds=new Float32Array(4096/D);floorRms=.0015;playLvl=0;lvlHist=[];micOn=true;store.set('gt-mic',1);$('#banner').style.display='none';
   loadMicProf();fillMicSel();
   if(micInfo.bt){const b=$('#banner');b.style.display='block';b.innerHTML='<b>🎧 Kopfhörer-Mikro aktiv:</b> '+(micInfo.label||'Bluetooth')+'. Eigene Empfindlichkeit und '+micLat+' ms Verzögerungsausgleich sind eingestellt. Für die Gitarre ist meist das iPhone-Mikro genauer – umstellen unter Fortschritt → Einstellungen → Mikrofon.';setTimeout(()=>{if(micInfo.bt)b.style.display='none';},9000);}
@@ -1087,6 +1093,8 @@ function detectPitch(x,sr){
 
 let hist=[],stableMidi=null,cents=0,rms=0,rmsSlow=0,onsetFlag=true,lastHitTime=0,lastHitPc=null,lastOnsetBeat=-99,silent=0,silentSince=0,lastJudged=null,freq=0,lastListen=0;
 let pLog=[];
+// Übungs-Mitschnitt: Protokoll (Zeit in ms ab Aufnahmebeginn, passend zur Tonspur)
+let ses=null;function SL(o,tm){if(ses&&ses.p0)ses.log.push([Math.round((tm||performance.now())-ses.p0),o]);}
 // gleitende Tonhöhe nach dem Anschlag = Stimme/Gesang, kein gezupfter Ton (der steht sofort). Sprünge zwischen festen Tönen
 // (mehrere Saiten klingen) zählen nicht als Gleiten. Liefert null, solange noch zu wenig Messungen da sind.
 function glideOf(t0){const v=pLog.filter(x=>x.t>=t0+25&&x.t<=t0+260).map(x=>x.mf);if(v.length<5)return null;
@@ -1236,7 +1244,7 @@ function specStep(now){
       const a=tmpl(cur,t.m,t.s),b=tmpl(old,t.m,t.s),nz=tmpl(noiseSpec,t.m,t.s);
       const Dd=new Float32Array(nb);for(let i=0;i<nb;i++){const d=cur[i]-old[i];if(d>0)Dd[i]=d;}
       if(up>=2&&a>b*1.9&&a>nz*5&&harmShare(Dd,t.m)>=.4){lastExpOn=now;lastOn=now;lastOnsetT=now;lastOnsetBeat=curBeat();
-        const r={t:now-60-micLat,beat:curBeat()-(60+micLat)/1000*bpm/60,notes:[t.m],exp:[t.m],top:t.m,soft:true,peak:rms};onQ.push(r);onLog.push(r);if(onLog.length>12)onLog.shift();break;}}}
+        const r={t:now-60-micLat,beat:curBeat()-(60+micLat)/1000*bpm/60,notes:[t.m],exp:[t.m],top:t.m,soft:true,peak:rms};SL({k:'soft',m:t.m,pk:+rms.toFixed(4)});onQ.push(r);onLog.push(r);if(onLog.length>12)onLog.shift();break;}}}
   if(pend){pend.n++;if(rms>pend.peak)pend.peak=rms;
     // Zuwachs gegenüber vor dem Anschlag aufsummieren (Frames 3–9 ≈ 50–150 ms)
     if(now-pend.t0>=45){pend.na=(pend.na||0)+1;for(let i=0;i<nb;i++){const d=cur[i]-pend.pre[i];if(d>0)pend.acc[i]+=d;}}
@@ -1279,7 +1287,7 @@ function finP(P,exp){
         // Zählt bei einem kräftigen, klaren Anschlag, wenn der erwartete Ton eben noch klang und deutlich mit ansteigt
         if(recent.some(m=>pc(m)===pc(t.m))&&playLvl>0&&P.peak>=.5*playLvl&&v>=.5*mx&&harmShare(P.acc,t.m)>=.15&&lo>=.3*pk(P.acc,fOf(win[0].m))&&![12,19,24,28].includes(t.m-win[0].m))ex.push(t.m);}
       const r={pre:P.pre,na:P.na||1,t:P.t,beat:P.beat,notes:weak?[]:win.map(x=>x.m),exp:ex,top:weak?null:win[0].m,peak:P.peak,weak,acc:P.acc,h1:(()=>{const f=fOf(win[0].m);let mx=0;for(let h=1;h<=6;h++)mx=Math.max(mx,pk(P.acc,h*f*Math.sqrt(1+.00008*h*h)));return mx>0?pk(P.acc,f)/mx:0;})()};
-      onQ.push(r);onLog.push(r);if(onLog.length>12)onLog.shift();}
+      onQ.push(r);onLog.push(r);if(onLog.length>12)onLog.shift();SL({k:'on',top:r.top,n:r.notes,ex:r.exp,w:r.weak?1:0,pk:+(r.peak||0).toFixed(4),erkannt:Math.round(performance.now()-(ses?ses.p0:0))},r.t+micLat);}
 // Akkord: Der Anschlag muss zum GANZEN Griff passen – nicht bloß einen gemeinsamen Ton haben.
 // 1) fast alle Tonklassen des Akkords sind neu angeschlagen, 2) kein kräftiger fremder Ton (z. B. leere Saiten beim Umgreifen),
 // 3) beim Wechsel muss mindestens ein Ton dabei sein, den der vorige Akkord NICHT hat (sonst war es der alte Akkord nochmal).
@@ -1462,13 +1470,13 @@ function tick(){
           // derselbe Akkord nochmal: nur ein neuer, kräftiger Anschlag zählt (Nachschwingen des vorigen erzeugt sonst einen Schein-Anschlag)
           if(isCh&&sameChord(ev,events[idx-1])&&(r.t-lastUsedOn<450||(r.peak||0)<.6*Math.max(lastUsedPk,playLvl*.8)))continue;
           // Im Übungsmodus geht es pro Anschlag höchstens EINEN Ton weiter – kein Vorspringen, kein Nachziehen
-          if(lvlRef&&(r.peak||0)<.15*lvlRef&&evMatch(r,ev,events[idx-1])){if(!quietMatch(r,now))continue;}   // zu leise für deine Gitarre: eher Hintergrund
+          if(lvlRef&&(r.peak||0)<.15*lvlRef&&evMatch(r,ev,events[idx-1])){if(!quietMatch(r,now)){SL({k:'rej',why:'leise',m:ev.midi});continue;}}   // zu leise für deine Gitarre: eher Hintergrund
           // Einzelton: gleitet die Tonhöhe direkt danach (Stimme, Gesang, Fernseher)? Kurz auf genug Messungen warten
-          if(!isCh&&!r.soft&&evMatch(r,ev,events[idx-1])){const g=glideOf(r.t+micLat);if(g===null&&now-(r.t+micLat)<350){onQ.unshift(r);break;}if(g&&g.glide)continue;}
-          if(evMatch(r,ev,events[idx-1])){lastUsedOn=r.t;lastUsedPk=r.peak||0;aheadT=0;learnLvl(r.peak);hitCurrent(false);done=true;}
-          else if(isCh)continue;
-          else if(onsetMatches(r,events[idx+1]))continue;   // schon den nächsten Ton gespielt: zählt nicht, ist aber auch kein Fehlgriff
-          else if(r.top!==null&&!ev.wrong&&!ev.tech&&!wrongPend&&clearWrong(r,ev)){wrongPend={i:idx,t:now};}}
+          if(!isCh&&!r.soft&&evMatch(r,ev,events[idx-1])){const g=glideOf(r.t+micLat);if(g===null&&now-(r.t+micLat)<350){onQ.unshift(r);break;}if(g&&g.glide){SL({k:'rej',why:'gleitet',m:ev.midi});continue;}}
+          if(evMatch(r,ev,events[idx-1])){SL({k:'hit',i:idx,m:ev.midi});lastUsedOn=r.t;lastUsedPk=r.peak||0;aheadT=0;learnLvl(r.peak);hitCurrent(false);done=true;}
+          else if(isCh){SL({k:'rej',why:'akkord passt nicht',m:ev.midi});continue;}
+          else if(onsetMatches(r,events[idx+1])){SL({k:'rej',why:'schon nächster',m:ev.midi});continue;}   // schon den nächsten Ton gespielt: zählt nicht, ist aber auch kein Fehlgriff
+          else if((SL({k:'rej',why:'passt nicht',m:ev.midi}),r.top!==null)&&!ev.wrong&&!ev.tech&&!wrongPend&&clearWrong(r,ev)){wrongPend={i:idx,t:now};}}
         if(wrongPend){if(wrongPend.i!==idx)wrongPend=null;else if(now-wrongPend.t>400){const e2=events[idx];if(e2&&!e2.wrong){e2.wrong=1;flash('bad');}wrongPend=null;}}
         const ringing=recent.some(m=>pc(m)===pc(ev.midi));
         if(!done&&ev.tech&&matches(ev)&&!ringing&&rms>=gate()*.5&&now-lastHitTime<900){lastUsedOn=lastOn;hitCurrent(false);done=true;}
@@ -3447,6 +3455,61 @@ function renderSongWeek(){const box=$('#songWeek');if(!box)return;box.innerHTML=
 {const m0=renderMe;renderMe=function(){m0();try{renderSongWeek();}catch(e){}};}
 applyFocus();
 if(!extras())show('songs');
+
+// =====================================================================================
+// Übungs-Mitschnitt: Mikro-Ton (24 kHz) + Protokoll in EINER WAV-Datei, zum Nachspielen der Erkennung
+const SES_MAX=12*60;
+function sesAttach(){if(!ses||!ac||!micSrcNode)return;try{if(ses.sp){ses.sp.disconnect();ses.src&&ses.src.disconnect(ses.sp);}}catch(e){}
+  const sp=ac.createScriptProcessor(4096,1,1),g=ac.createGain();g.gain.value=0;const sr=ac.sampleRate,dec=Math.max(1,Math.round(sr/24000));
+  if(!ses.sr)ses.sr=sr/dec;
+  sp.onaudioprocess=e=>{if(!ses||ses.sp!==sp)return;const d=e.inputBuffer.getChannelData(0),now=performance.now();
+    if(!ses.p0)ses.p0=now-d.length/sr*1000;
+    // Lücken (Mikro war aus/neu gestartet) mit Stille füllen, damit Ton und Protokoll zeitgleich bleiben
+    const want=Math.round((now-ses.p0)/1000*ses.sr)-Math.floor(d.length/dec);if(want-ses.n>ses.sr*.25){const z=new Int16Array(want-ses.n);ses.ch.push(z);ses.n+=z.length;}
+    const o=new Int16Array(Math.floor(d.length/dec));for(let i=0;i<o.length;i++){let v=0;for(let j=0;j<dec;j++)v+=d[i*dec+j];v/=dec;v=Math.max(-1,Math.min(1,v));o[i]=v<0?v*32768:v*32767;}
+    ses.ch.push(o);ses.n+=o.length;if(ses.n/ses.sr>=SES_MAX)sesStop();};
+  micSrcNode.connect(sp);sp.connect(g).connect(ac.destination);ses.sp=sp;ses.src=micSrcNode;}
+let sesIv=0,sesBar=null;
+async function sesStart(){if(ses)return;if(!micOn){try{await toggleMic();}catch(e){}}if(!micOn){alert('Ohne Mikrofon kein Mitschnitt.');return;}
+  ses={ch:[],n:0,sr:0,p0:0,log:[],t0:new Date(),last:{}};sesAttach();
+  if(!sesBar){sesBar=document.createElement('div');sesBar.id='sesBar';
+    sesBar.style.cssText='position:fixed;top:calc(env(safe-area-inset-top) + 6px);left:50%;transform:translateX(-50%);z-index:9999;display:flex;gap:6px;align-items:center;background:#2a0d0d;border:1px solid #c33;border-radius:20px;padding:4px 6px 4px 12px;font:700 14px system-ui;color:#fff;box-shadow:0 2px 10px #0008';
+    sesBar.innerHTML='<span style="color:#f44">●</span><span id="sesT">0:00</span><button id="sesFlag" style="background:#c33;color:#fff;border:0;border-radius:14px;padding:6px 12px;font:800 15px system-ui;white-space:nowrap;min-width:112px">⚑ Fehler</button><button id="sesEnd" style="background:#444;color:#fff;border:0;border-radius:14px;padding:6px 10px;font:700 14px system-ui">⏹</button>';
+    document.body.appendChild(sesBar);
+    $('#sesFlag').onclick=()=>{SL({k:'flag'});const b=$('#sesFlag');b.textContent='✓ markiert';setTimeout(()=>b.textContent='⚑ Fehler',900);};
+    $('#sesEnd').onclick=()=>sesStop();}
+  sesBar.style.display='flex';
+  // Zustand mitschreiben, sobald er sich ändert: Song/Töne, Position, Modus, Vorspielen, Trainingsschritt, Pegel
+  let lvlT=0;
+  sesIv=setInterval(()=>{if(!ses||!ses.p0)return;const L=ses.last,now=performance.now();
+    if(L.ev!==events){L.ev=events;SL({k:'song',id:song&&song.id,title:song&&song.title,bpm:typeof bpm!=='undefined'?bpm:null,events:events.map(e=>[+(+e.beat).toFixed(3),e.midi,e.s,e.f,(e.alts||[]).map(a=>[a.midi,a.s,a.f]),e.cname||''])});L.idx=-1;}
+    if(L.idx!==idx){SL({k:'idx',i:idx,from:L.idx});L.idx=idx;}
+    const st=[mode,running?1:0,paused?1:0,micOn?1:0].join();if(L.st!==st){SL({k:'state',mode,running,paused,mic:micOn});L.st=st;}
+    const pv=now<clMute;if(L.pv!==pv){SL({k:pv?'vorspielen':'vorspielen-ende'});L.pv=pv;}
+    const c=clCtx?[clCtx.st&&clCtx.st.kind,clCtx.i,clCtx.ok,clCtx.need,clCtx.fails].join():'';if(L.cl!==c){SL({k:'schritt',v:c});L.cl=c;}
+    if(now-lvlT>1000){lvlT=now;SL({k:'lvl',rms:+(rms||0).toFixed(4),floor:+floorRms.toFixed(4),gate:+gate().toFixed(4),play:+playLvl.toFixed(4)});}
+    const el=ses.n/(ses.sr||1);$('#sesT').textContent=Math.floor(el/60)+':'+String(Math.floor(el%60)).padStart(2,'0');},50);}
+function sesStop(){if(!ses)return;const r=ses;ses=null;clearInterval(sesIv);try{r.sp&&r.sp.disconnect();r.src&&r.src.disconnect(r.sp);}catch(e){}
+  if(sesBar)sesBar.style.display='none';
+  const meta={app:'gitarrentrainer',kind:'uebung',v:1,date:r.t0.toISOString(),sampleRate:r.sr,micLabel:micInfo&&micInfo.label||'',bt:!!(micInfo&&micInfo.bt),micLat,a4:cal.a4,
+    sens:+($('#sens')||{}).value||null,ua:navigator.userAgent,note:'log: [ms ab Tonspur-Beginn, Eintrag]',log:r.log};
+  const info=new TextEncoder().encode(JSON.stringify(meta)),il=info.length+1+((info.length+1)%2),listLen=4+8+il,dataLen=r.n*2,total=44+dataLen+8+listLen;
+  const head=new ArrayBuffer(44),v=new DataView(head);let o=0;const str=(dv,x)=>{for(let i=0;i<x.length;i++)dv.setUint8(o++,x.charCodeAt(i));};
+  str(v,'RIFF');v.setUint32(o,total-8,true);o+=4;str(v,'WAVE');str(v,'fmt ');v.setUint32(o,16,true);o+=4;v.setUint16(o,1,true);o+=2;v.setUint16(o,1,true);o+=2;
+  v.setUint32(o,r.sr,true);o+=4;v.setUint32(o,r.sr*2,true);o+=4;v.setUint16(o,2,true);o+=2;v.setUint16(o,16,true);o+=2;str(v,'data');v.setUint32(o,dataLen,true);
+  const tail=new ArrayBuffer(8+listLen),t=new DataView(tail);o=0;str(t,'LIST');t.setUint32(o,listLen,true);o+=4;str(t,'INFO');str(t,'ICMT');t.setUint32(o,il,true);o+=4;new Uint8Array(tail,o,info.length).set(info);
+  const pad=n=>String(n).padStart(2,'0'),d=r.t0,name='gt-uebung_'+d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'_'+pad(d.getHours())+pad(d.getMinutes())+'.wav';
+  const file=new File([head,...r.ch,tail],name,{type:'audio/wav'});const sec=Math.round(r.n/r.sr),flags=r.log.filter(x=>x[1].k==='flag').length;
+  const m=document.createElement('div');m.className='modal on';m.innerHTML='<div class="mbox"><h3>Mitschnitt fertig</h3><div style="font-size:14px;line-height:1.5;margin-bottom:12px">'+Math.floor(sec/60)+':'+pad(sec%60)+' Min, '+(file.size/1048576).toFixed(1).replace('.',',')+' MB, '+flags+' × ⚑ markiert.<br>Bitte in <b>Google Drive</b> sichern (Teilen → Drive) und Claude Bescheid sagen.</div><button class="btn pri" style="width:100%" id="sesShare">In Google Drive sichern …</button><button class="btn" style="width:100%;margin-top:8px" id="sesX">Schließen</button></div>';
+  document.body.appendChild(m);
+  m.querySelector('#sesShare').onclick=async()=>{try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+    const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);};
+  m.querySelector('#sesX').onclick=()=>{if(confirm('Mitschnitt wirklich verwerfen, ohne zu sichern?'))m.remove();};}
+function sesLbl(){const on=!!ses;$('#sesGo').textContent=on?'⏹ Mitschnitt beenden':'🔴 Mitschnitt starten';
+  const b=$('#sesBtn');b.innerHTML=on?'⏹<span class="lbl"> Mitschnitt</span>':'🔴<span class="lbl"> Mitschneiden</span>';b.classList.toggle('pri',on);}
+const sesToggle=async()=>{if(ses)sesStop();else await sesStart();sesLbl();};
+$('#sesGo').onclick=sesToggle;$('#sesBtn').onclick=sesToggle;
+{const o=sesStop;sesStop=function(){o();sesLbl();};}
 
 requestAnimationFrame(tick);
 })();
