@@ -1191,8 +1191,10 @@ function learnRef(p){if(!p)return;refHist.push(p);if(refHist.length>9)refHist.sh
 function quietMatch(r,now){quietOk=quietOk.filter(t=>now-t<6000);quietOk.push(now);if(quietOk.length>=2){lvlRef=Math.max(r.peak||0,lvlRef*.5);refHist=refHist.map(x=>Math.min(x,lvlRef*1.2));quietOk=[];return true;}return false;}
 function learnLvl(p){if(!p)return;learnRef(p);lvlHist.push(p);if(lvlHist.length>9)lvlHist.shift();const s=[...lvlHist].sort((a,b)=>a-b);playLvl=lvlHist.length>=3?s[s.length>>1]:Math.min(...lvlHist)*.7;}
 // … und wenn länger nichts erkannt wurde, sinkt sie wieder (sonst hängt die App nach lauten Anschlägen fest)
-function decayLvl(now){const dt=lvlT?Math.min(.2,(now-lvlT)/1000):0;lvlT=now;if(playLvl&&now-lastHitTime>2500){playLvl*=Math.pow(.7,dt);if(playLvl<.002){playLvl=0;lvlHist=[];}}}
-function baseGate(){const k=+$('#sens').value/15;return Math.max(.0011*k*k,floorRms*3.5*k);}   // ob es wirklich der Ton ist, prüft danach das Obertonmuster
+function decayLvl(now){const dt=lvlT?Math.min(.2,(now-lvlT)/1000):0;lvlT=now;if(playLvl&&now-lastHitTime>2500){playLvl*=Math.pow(.7,dt);
+  // nie ganz vergessen, wie stark du anschlägst (leise Spieler lagen sonst nach jeder Pause bei „unbekannt“ und alles wurde verworfen)
+  const keep=lvlRef*.6;if(playLvl<keep)playLvl=keep;else if(!lvlRef&&playLvl<.0004){playLvl=0;lvlHist=[];}}}
+function baseGate(){const k=+$('#sens').value/15;return Math.max(.0007*k*k,floorRms*3.5*k);}   // ob es wirklich der Ton ist, prüft danach das Obertonmuster
 function gate(){let g=baseGate();if(playLvl)g=Math.max(g,playLvl*.14);return g;}
 // Tonhaltigkeit: Anteil der neuen Energie, der auf die Obertöne eines Tons fällt (Gitarrenton hoch, Klacken/Rauschen niedrig)
 function harmShare(D,m){const f=fOf(m);let h=0,t=0;const used=new Uint8Array(nb);
@@ -1265,7 +1267,8 @@ function finP(P,exp){
       const chordExp=exp.some(t=>t.ch);
       // Klacken, Rauschen, Greifgeräusche: nicht tonhaltig → nur bei Anschlagstärke wie deine echten Töne, und bei Akkorden muss die
       // neue Energie trotzdem überwiegend auf den Akkordtönen liegen (sonst füllt ein nachklingender Akkord das Muster auf)
-      if(weak&&!(playLvl>0&&P.peak>=.5*playLvl))return;
+      const lvRef=playLvl||lvlRef;   // Anschlagstärke noch unbekannt → wenigstens deutlich über der Hörschwelle
+      if(weak&&!(lvRef>0?P.peak>=.5*lvRef:P.peak>=baseGate()*1.3))return;
       if(weak&&chordExp){const cs=[...new Set(exp.filter(t=>t.ch).map(t=>t.m))];if(combShare(P.acc,cs)<.4)return;}
       // erwartete Töne: eigene Prüfung, aber nur wenn sie zu den stärksten neuen Tönen gehören und ihr Grundton/1. Oberton da ist
       // Wurde dieser Ton NEU angeschlagen? Seine eigenen Obertöne müssen gegenüber vor dem Anschlag deutlich zulegen –
@@ -1278,7 +1281,7 @@ function finP(P,exp){
       const ex=[];for(const t of exp){if(!t.ch&&!fresh(t.m,weak?1:.3))continue;
         if(!t.ch&&weak&&!tonal(t.m))continue;
         if(!t.ch&&Math.abs(win[0].m-t.m)===1&&(!weak||win[0].s>tmpl(P.acc,t.m,t.s)*.9))continue;   // klar erkannter Nachbar-Halbton: daneben gegriffen, nicht „auch ein bisschen richtig“
-        if(!t.ch&&weak&&!(playLvl>0&&P.peak>=.65*playLvl))continue;const v=tmpl(P.acc,t.m,t.s),f=fOf(t.m),lo=Math.max(pk(P.acc,f),pk(P.acc,2*f));const sd=win[0].m-t.m,sub=[12,19,24,28].includes(sd),subT=sd===12?.3:.06;   // lautester Ton ist ein Oberton des erwarteten → dessen Grundton muss selbst deutlich da sein
+        if(!t.ch&&weak&&!(lvRef>0?P.peak>=.65*lvRef:P.peak>=baseGate()*1.3))continue;const v=tmpl(P.acc,t.m,t.s),f=fOf(t.m),lo=Math.max(pk(P.acc,f),pk(P.acc,2*f));const sd=win[0].m-t.m,sub=[12,19,24,28].includes(sd),subT=sd===12?.3:.06;   // lautester Ton ist ein Oberton des erwarteten → dessen Grundton muss selbst deutlich da sein
         if(v>=(weak?.6:.8)*mx&&harmShare(P.acc,t.m)>=(weak?.15:.3)&&lo>0&&(!sub||lo>=subT*pk(P.acc,fOf(win[0].m)))){ex.push(t.m);continue;}
         // tiefer Ton, dessen Oberton (Oktave/Quinte/2 Oktaven darüber) am lautesten klingt: zählt nur, wenn sein Grundton/1. Oberton
         // mindestens so stark neu ansteigt wie der Grundton des lauten Obertons selbst (ein echter höherer Ton hat dort nichts)
