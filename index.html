@@ -45,7 +45,7 @@ main{flex:1;min-height:0;position:relative}
 /* Song-Fokus */
 .clRow{display:none;flex-direction:column;gap:6px;padding:6px 14px 0}.clRow.on{display:flex}
 #clInfo{display:flex;align-items:baseline;gap:8px;font-size:14px;line-height:1.3}#clInfo b{font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#clInfo span{color:var(--green);font-weight:700;white-space:nowrap}
-.clB{display:flex;gap:8px}.clB .chip{padding:8px 10px;font-size:14px;flex:1 1 0;white-space:nowrap}
+.clB{display:flex;gap:8px}.clB .chip{padding:8px 10px;font-size:14px;flex:1 1 0;white-space:nowrap}#clRec{flex:0 0 auto!important}#clRec .t{display:none}
 body:not(.focus) .fOnly{display:none}
 .spT em{display:block;font-style:normal;font-size:13px;color:var(--amber);margin-top:2px}
 .spSkip{display:block;margin:6px auto 0;background:none;border:0;color:var(--mute);font-size:13px;text-decoration:underline;padding:6px}
@@ -355,7 +355,7 @@ nav button.on{color:var(--amber)}
       <button class="chip" id="sesBtn" title="Üben mitschneiden für Claude">🔴<span class="lbl"> Mitschneiden</span></button>
       <button class="chip" id="optBtn" title="Weitere Optionen">⚙</button>
     </div>
-    <div class="clRow" id="clRow"><div id="clInfo"></div><div class="clB"><button class="chip" id="clHear" aria-label="Stück anhören">🔊<span class="t"> Anhören</span></button><button class="chip" id="clSlow" aria-label="Langsam anhören">🐢<span class="t"> Langsam</span></button><button class="chip" id="clAgain" aria-label="Von vorn">⏮<span class="t"> Von vorn</span></button></div></div>
+    <div class="clRow" id="clRow"><div id="clInfo"></div><div class="clB"><button class="chip" id="clHear" aria-label="Stück anhören">🔊<span class="t"> Anhören</span></button><button class="chip" id="clSlow" aria-label="Langsam anhören">🐢<span class="t"> Langsam</span></button><button class="chip" id="clAgain" aria-label="Von vorn">⏮<span class="t"> Von vorn</span></button><button class="chip" id="clRec" aria-label="Mitschneiden für Claude">🔴<span class="t"> Mitschnitt</span></button></div></div>
     <div class="ctl">
       <button class="rb" id="playBtn" aria-label="Ton vorspielen">🔊</button>
       <button class="rb" id="resetBtn" aria-label="Neu starten">↺</button>
@@ -3506,9 +3506,10 @@ function sesStop(){if(!ses)return;const r=ses;ses=null;clearInterval(sesIv);try{
     const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);};
   m.querySelector('#sesX').onclick=()=>{if(confirm('Mitschnitt wirklich verwerfen, ohne zu sichern?'))m.remove();};}
 function sesLbl(){const on=!!ses;$('#sesGo').textContent=on?'⏹ Mitschnitt beenden':'🔴 Mitschnitt starten';
-  const b=$('#sesBtn');b.innerHTML=on?'⏹<span class="lbl"> Mitschnitt</span>':'🔴<span class="lbl"> Mitschneiden</span>';b.classList.toggle('pri',on);}
+  const b=$('#sesBtn');b.innerHTML=on?'⏹<span class="lbl"> Mitschnitt</span>':'🔴<span class="lbl"> Mitschneiden</span>';b.classList.toggle('pri',on);
+  const c=$('#clRec');c.innerHTML=on?'⏹<span class="t"> Stopp</span>':'🔴<span class="t"> Mitschnitt</span>';c.classList.toggle('pri',on);}
 const sesToggle=async()=>{if(ses)sesStop();else await sesStart();sesLbl();};
-$('#sesGo').onclick=sesToggle;$('#sesBtn').onclick=sesToggle;
+$('#sesGo').onclick=sesToggle;$('#sesBtn').onclick=sesToggle;$('#clRec').onclick=sesToggle;
 {const o=sesStop;sesStop=function(){o();sesLbl();};}
 
 requestAnimationFrame(tick);
