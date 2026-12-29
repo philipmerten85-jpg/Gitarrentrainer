@@ -638,13 +638,23 @@ function chordTrack(evs,bars){
   // ohne Akkordanschläge (Zupfmuster/Arpeggio) alle Töne des Fensters zusammen benennen
   let w0=null,win=[];
   const flush=()=>{if(!win.length)return;const ch=win.filter(isCh);let pick=null;
-    if(ch.length){const vote={};
-      for(const e of ch){const ns=[e,...e.alts];e.dir=e.dir||strumDir(e.beat,grid);
-        const c=nameChord(ns.map(n=>((n.midi%12)+12)%12),Math.min(...ns.map(n=>n.midi))%12);if(!c)continue;
-        const k=c.name;(vote[k]=vote[k]||{w:0,e:null,n:0}).w+=Math.min(2,e.dur)+.3;vote[k].n++;if(!vote[k].e||ns.length>vote[k].e.alts.length+1)vote[k].e=e;}
-      // Varianten desselben Grundakkords (Am / Am7) zusammenfassen: die häufigste gewinnt
-      const ks=Object.keys(vote).sort((x,y)=>vote[y].w-vote[x].w);
-      if(ks.length){const k=ks[0],e=vote[k].e,ns=[e,...e.alts];pick={name:k,shape:ns.map(n=>({s:n.s,f:n.f,midi:n.midi}))};}}
+    if(ch.length){
+      // Akkordwechsel INNERHALB der Takthälfte: neuer Abschnitt genau beim Anschlag des neuen Griffs (nicht am Fensteranfang –
+      // sonst stand z. B. „D“ über einem noch gespielten A). Varianten desselben Grundakkords (Am/Am7) bleiben ein Abschnitt,
+      // die häufigste Variante gibt den Namen.
+      const subs=[],pre=[];let cur=null;
+      for(const e of win){if(isCh(e)){const ns=[e,...e.alts];e.dir=e.dir||strumDir(e.beat,grid);
+          const c=nameChord(ns.map(n=>((n.midi%12)+12)%12),Math.min(...ns.map(n=>n.midi))%12);
+          if(c&&(!cur||(fam0(c.name)!==fam0(cur.top())&&ns.length>=3))){cur={b0:e.beat,evs:[],w:{},best:{},top(){const k=Object.keys(this.w);return k.length?k.sort((x,y)=>this.w[y]-this.w[x])[0]:c.name;}};subs.push(cur);}
+          if(cur&&c){cur.w[c.name]=(cur.w[c.name]||0)+Math.min(2,e.dur)+.3;const bb=cur.best[c.name];if(!bb||ns.length>bb.alts.length+1)cur.best[c.name]=e;}}
+        if(cur)cur.evs.push(e);else pre.push(e);}
+      if(subs.length){
+        const L0=segs[segs.length-1];if(pre.length){if(L0&&w0-L0.b1<.01)L0.evs.push(...pre);else{subs[0].evs.unshift(...pre);subs[0].b0=pre[0].beat;}}
+        subs.forEach((u,i)=>{const name=u.top(),e=u.best[name],ns=[e,...e.alts],b0=i===0?Math.max(w0,u.b0):u.b0,b1=i+1<subs.length?subs[i+1].b0:(wEnd||w0+2);
+          const L=segs[segs.length-1];
+          if(L&&L.name===name&&b0-L.b1<2.01){L.b1=b1;L.evs.push(...u.evs);}
+          else segs.push({name,b0,b1,shape:ns.map(n=>({s:n.s,f:n.f,midi:n.midi})),evs:[...u.evs]});});
+        win=[];return;}}
     if(!pick){const acc=[];win.forEach(e=>acc.push(e,...(e.alts||[])));const pcs=[...new Set(acc.map(n=>((n.midi%12)+12)%12))];
       // Zupfmuster: zweite Takthälfte gehört meist zum selben Akkord – passt sie mit der ersten zusammen, keinen neuen Akkord erfinden
       const L=segs[segs.length-1];
