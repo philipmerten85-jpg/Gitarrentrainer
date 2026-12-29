@@ -45,7 +45,7 @@ main{flex:1;min-height:0;position:relative}
 /* Song-Fokus */
 .clRow{display:none;flex-direction:column;gap:6px;padding:6px 14px 0}.clRow.on{display:flex}
 #clInfo{display:flex;align-items:baseline;gap:8px;font-size:14px;line-height:1.3}#clInfo b{font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#clInfo span{color:var(--green);font-weight:700;white-space:nowrap}
-.clB{display:flex;gap:8px}.clB .chip{padding:8px 10px;font-size:14px;flex:1 1 0;white-space:nowrap}#clRec{flex:0 0 auto!important}#clRec .t{display:none}
+.clB{display:flex;gap:8px}.clB .chip{padding:8px 10px;font-size:14px;flex:1 1 0;white-space:nowrap}#clRec,#clSim{flex:0 0 auto!important}#clRec .t,#clSim .t{display:none}.chip.simT.on{background:var(--acc);color:#111;border-color:var(--acc)}
 body:not(.focus) .fOnly{display:none}
 .spT em{display:block;font-style:normal;font-size:13px;color:var(--amber);margin-top:2px}
 .spSkip{display:block;margin:6px auto 0;background:none;border:0;color:var(--mute);font-size:13px;text-decoration:underline;padding:6px}
@@ -352,10 +352,11 @@ nav button.on{color:var(--amber)}
       <div class="seg" id="practSeg"><button data-p="all" class="on">🎸 Alles</button><button data-p="rhy">🥁 Rhythmus</button><button data-p="chords">✋ Akkorde</button></div>
       <button class="chip" id="demoBtn" aria-label="Vormachen">▶<span class="lbl"> Vormachen</span></button>
       <button class="chip" id="learnBtn">🎓 Lernen</button>
+      <button class="chip simT" id="simBtn" title="Einfache Erkennung: jeder Anschlag geht weiter">👊<span class="lbl"> Einfach</span></button>
       <button class="chip" id="sesBtn" title="Üben mitschneiden für Claude">🔴<span class="lbl"> Mitschneiden</span></button>
       <button class="chip" id="optBtn" title="Weitere Optionen">⚙</button>
     </div>
-    <div class="clRow" id="clRow"><div id="clInfo"></div><div class="clB"><button class="chip" id="clHear" aria-label="Stück anhören">🔊<span class="t"> Anhören</span></button><button class="chip" id="clSlow" aria-label="Langsam anhören">🐢<span class="t"> Langsam</span></button><button class="chip" id="clAgain" aria-label="Von vorn">⏮<span class="t"> Von vorn</span></button><button class="chip" id="clRec" aria-label="Mitschneiden für Claude">🔴<span class="t"> Mitschnitt</span></button></div></div>
+    <div class="clRow" id="clRow"><div id="clInfo"></div><div class="clB"><button class="chip" id="clHear" aria-label="Stück anhören">🔊<span class="t"> Anhören</span></button><button class="chip" id="clSlow" aria-label="Langsam anhören">🐢<span class="t"> Langsam</span></button><button class="chip" id="clAgain" aria-label="Von vorn">⏮<span class="t"> Von vorn</span></button><button class="chip simT" id="clSim" aria-label="Einfache Erkennung">👊<span class="t"> Einfach</span></button><button class="chip" id="clRec" aria-label="Mitschneiden für Claude">🔴<span class="t"> Mitschnitt</span></button></div></div>
     <div class="ctl">
       <button class="rb" id="playBtn" aria-label="Ton vorspielen">🔊</button>
       <button class="rb" id="resetBtn" aria-label="Neu starten">↺</button>
@@ -486,6 +487,11 @@ E|-----------------------------|</textarea>
     </div>
     <div class="card" style="font-size:13px;color:var(--mute);line-height:1.5">
       <b style="color:var(--text)">Als App aufs iPhone:</b> Seite in Safari öffnen → Teilen-Symbol → „Zum Home-Bildschirm“. Dann startet der Trainer im Vollbild wie eine App.
+    </div>
+    <div class="sec">Tonerkennung</div>
+    <div class="card" style="font-size:14px;line-height:1.5">
+      <label style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" id="simChk" style="width:22px;height:22px"> 👊 Einfache Erkennung</label>
+      <div style="color:var(--mute);font-size:13px;margin-top:6px">Jeder Anschlag zählt und es geht einen Schritt weiter – egal welcher Ton, wie laut oder leise. Gut, um einfach durchzuüben. Ausgeschaltet prüft die App genau, ob Ton bzw. Akkord stimmen. Umschalten auch beim Üben mit <b>👊</b>.</div>
     </div>
     <div class="sec">Übung mitschneiden für Claude</div>
     <div class="card" style="font-size:14px;line-height:1.5">
@@ -1102,7 +1108,7 @@ function detectPitch(x,sr){
   return {f:sr/(p+sh),clarity:b};}
 
 let hist=[],stableMidi=null,cents=0,rms=0,rmsSlow=0,onsetFlag=true,lastHitTime=0,lastHitPc=null,lastOnsetBeat=-99,silent=0,silentSince=0,lastJudged=null,freq=0,lastListen=0;
-let pLog=[],pvPk=0;
+let pLog=[],pvPk=0,simQ=[],simH=[],simLast=0,simpleDet=!!store.get('gt-simple',false);
 // Übungs-Mitschnitt: Protokoll (Zeit in ms ab Aufnahmebeginn, passend zur Tonspur)
 let ses=null;function SL(o,tm){if(ses&&ses.p0)ses.log.push([Math.round((tm||performance.now())-ses.p0),o]);}
 // gleitende Tonhöhe nach dem Anschlag = Stimme/Gesang, kein gezupfter Ton (der steht sofort). Sprünge zwischen festen Tönen
@@ -1240,6 +1246,10 @@ function specStep(now){
   fluxH.push({v:rel,t:now});while(fluxH.length&&now-fluxH[0].t>1000)fluxH.shift();
   const srt=fluxH.map(x=>x.v).sort((a,b)=>a-b),med=srt[srt.length>>1]||0;
   const on=!warm&&ref&&rel>Math.max(med*2.5,.08)&&rms>gate()*.7&&now-lastOn>110;
+  // Einfache Erkennung: Anschlag = deutlicher Lautstärke-Sprung gegenüber eben (kein Nachklingen, kein gleichmäßiges Rauschen)
+  simH.push({t:now,r:rms});while(simH.length&&now-simH[0].t>400)simH.shift();
+  if(simpleDet&&!warm&&ref&&rel>Math.max(med*2,.08)&&rms>baseGate()&&now-simLast>300){let lo=1;for(const h of simH)if(now-h.t>=60&&now-h.t<=250)lo=Math.min(lo,h.r);
+    if(rms>lo*1.25){simLast=now;simQ.push(now-micLat);if(simQ.length>8)simQ.shift();SL({k:'on',einfach:1,pk:+rms.toFixed(4)},now);}}
   const exp=expTargets();
   // schnelles Spiel: kommt der nächste Anschlag, bevor der vorige fertig ausgewertet ist, wird der vorige sofort ausgewertet statt verworfen
   if(on&&pend){const P=pend;pend=null;if(now-P.t0>=60)finP(P,exp);}
@@ -1474,10 +1484,13 @@ function tick(){
       if(curFree&&curFree.omc&&src==='free'&&omcT&&now-omcT>60000){finish();requestAnimationFrame(tick);return;}
       // Vorspielen: lautesten Pegel merken; danach weiter weghören, bis der Nachklang aus dem Lautsprecher abgeklungen ist (max. 2,5 s)
       if(now<clMute)pvPk=Math.max(pvPk,rms);
-      else if(pvPk){if(rms>Math.max(pvPk*.22,gate()*1.5)&&now<clMute+2500)clMute=now+20;else{pvPk=0;onQ.length=0;lastUsedOn=now;}}
+      else if(pvPk){if(rms>Math.max(pvPk*.22,gate()*1.5)&&now<clMute+2500)clMute=now+20;else{pvPk=0;onQ.length=0;simQ.length=0;lastUsedOn=now;}}
       const ev=now<clMute?null:events[idx];
       if(ev&&useOnset()){
-        let done=false;if(now<clMute)onQ.length=0;   // App spielt gerade selbst vor
+        let done=false;
+        // Einfache Erkennung: jeder Anschlag zählt – egal welcher Ton, wie laut oder leise
+        if(simpleDet){if(now<clMute)simQ.length=0;else{for(const r of onQ)if(!r.weak&&!r.soft)simQ.push(r.t);simQ.sort((a,b)=>a-b);}while(simQ.length&&!done){const t=simQ.shift();if(t<=lastUsedOn+400)continue;SL({k:'hit',i:idx,m:ev.midi,einfach:1});lastUsedOn=t;aheadT=0;onQ.length=0;hitCurrent(false);done=true;}onQ.length=0;}
+        if(now<clMute)onQ.length=0;   // App spielt gerade selbst vor
         else if(now<clMute+1500)for(let i=onQ.length-1;i>=0;i--)if(onQ[i].weak)onQ.splice(i,1);   // Nachklang des Vorspielens ist kein Anschlag
         while(onQ.length&&!done){const r=onQ.shift();if(r.t<=lastUsedOn)continue;
           // gleicher Ton nochmal: nur ein neuer Anschlag mit etwas Abstand zählt (kein Doppel-Auslöser)
@@ -3151,7 +3164,7 @@ function spotLabel(sg,a,b){const s=secOfBar(sg,sg.events[a].bar);return (s?s.nam
 let clCtx=null,clMute=0,clT=0,gv=null,clAutoT=0;
 const isCl=()=>!!(clCtx&&src==='song'&&song===clCtx.sg&&events===clCtx.ev0);
 function deaf(ms){clMute=performance.now()+ms;}
-function clearHeard(){onQ.length=0;onLog.length=0;lastUsedOn=performance.now();aheadT=0;wrongPend=null;}
+function clearHeard(){onQ.length=0;simQ.length=0;onLog.length=0;lastUsedOn=performance.now();aheadT=0;wrongPend=null;}
 // Vorspielen über einen eigenen Kanal, damit es sich jederzeit abbrechen lässt (z. B. Wechsel normal → langsam);
 // mit follow läuft die Markierung auf dem Griffbrett mit dem Gespielten mit
 let pv=null;
@@ -3528,6 +3541,10 @@ function sesStop(){if(!ses)return;const r=ses;ses=null;clearInterval(sesIv);try{
   m.querySelector('#sesShare').onclick=async()=>{try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});done();return;}}catch(e){if(e&&e.name==='AbortError')return;}
     const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);done();};
   m.querySelector('#sesX').onclick=()=>{if(saved||confirm('Der Mitschnitt wurde noch nicht weitergegeben. Trotzdem schließen und verwerfen?'))m.remove();};}
+function simLbl(){document.querySelectorAll('.simT').forEach(b=>{b.classList.toggle('on',simpleDet);b.setAttribute('aria-pressed',simpleDet);});const c=$('#simChk');if(c)c.checked=simpleDet;}
+function setSimple(v,say){simpleDet=!!v;store.set('gt-simple',simpleDet);simQ.length=0;lastUsedOn=performance.now();simLbl();
+  if(say){const tx=simpleDet?'👊 Einfache Erkennung: jeder Anschlag geht weiter':'🎯 Genaue Erkennung: Ton und Akkord werden geprüft';subtitle(tx);setTimeout(()=>{if($('#sub span').textContent===tx)subtitle('');},2500);}}
+$('#simBtn').onclick=()=>setSimple(!simpleDet,true);$('#clSim').onclick=()=>setSimple(!simpleDet,true);$('#simChk').onchange=e=>setSimple(e.target.checked,false);simLbl();
 function sesLbl(){const on=!!ses;$('#sesGo').textContent=on?'⏹ Mitschnitt beenden':'🔴 Mitschnitt starten';
   const b=$('#sesBtn');b.innerHTML=on?'⏹<span class="lbl"> Mitschnitt</span>':'🔴<span class="lbl"> Mitschneiden</span>';b.classList.toggle('pri',on);
   const c=$('#clRec');c.innerHTML=on?'⏹<span class="t"> Stopp</span>':'🔴<span class="t"> Mitschnitt</span>';c.classList.toggle('pri',on);}
