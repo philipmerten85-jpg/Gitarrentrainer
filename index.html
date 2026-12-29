@@ -1279,7 +1279,8 @@ function finP(P,exp){
       // neue Energie trotzdem überwiegend auf den Akkordtönen liegen (sonst füllt ein nachklingender Akkord das Muster auf)
       const lvRef=playLvl||lvlRef;   // Anschlagstärke noch unbekannt → wenigstens deutlich über der Hörschwelle
       if(weak&&!(lvRef>0?P.peak>=.5*lvRef:P.peak>=baseGate()*1.3))return;
-      if(weak&&chordExp){const cs=[...new Set(exp.filter(t=>t.ch).map(t=>t.m))];if(combShare(P.acc,cs)<.4)return;}
+      if(weak&&chordExp){const cs=[...new Set(exp.filter(t=>t.ch).map(t=>t.m))];   // kräftiger Anschlag (Handy-Mikro: viel Saitengeräusch) → Vorprüfung lockerer, chordMatch prüft danach genau
+        if(combShare(P.acc,cs)<(lvRef>0&&P.peak>=.8*lvRef?.25:.4))return;}
       // erwartete Töne: eigene Prüfung, aber nur wenn sie zu den stärksten neuen Tönen gehören und ihr Grundton/1. Oberton da ist
       // Wurde dieser Ton NEU angeschlagen? Seine eigenen Obertöne müssen gegenüber vor dem Anschlag deutlich zulegen –
       // eine noch klingende Saite plus Greif-/Anschlaggeräusch reicht nicht
