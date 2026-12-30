@@ -492,6 +492,8 @@ E|-----------------------------|</textarea>
     <div class="card" style="font-size:14px;line-height:1.5">
       <label style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" id="simChk" style="width:22px;height:22px"> 👊 Einfache Erkennung</label>
       <div style="color:var(--mute);font-size:13px;margin-top:6px">Jeder Anschlag zählt und es geht einen Schritt weiter – egal welcher Ton, wie laut oder leise. Gut, um einfach durchzuüben. Ausgeschaltet prüft die App genau, ob Ton bzw. Akkord stimmen. Umschalten auch beim Üben mit <b>👊</b>.</div>
+      <button class="btn pri" id="rtGo" style="width:100%;margin-top:12px">🧪 Erkennungs-Test aufnehmen (ca. 4 Min.)</button>
+      <div style="color:var(--mute);font-size:13px;margin-top:6px">Die App sagt dir an, was du spielen sollst – leise, laut, schlampig, falsch, gar nicht – und nimmt alles auf. Die Datei danach an Claude schicken (Google Drive). Damit lässt sich die Erkennung genau auf deine Gitarre und dein Handy einstellen.</div>
     </div>
     <div class="sec">Übung mitschneiden für Claude</div>
     <div class="card" style="font-size:14px;line-height:1.5">
@@ -3526,15 +3528,15 @@ function sesAttach(){if(!ses||!ac||!micSrcNode)return;try{if(ses.sp){ses.sp.disc
     ses.ch.push(o);ses.n+=o.length;if(ses.n/ses.sr>=SES_MAX)sesStop();};
   micSrcNode.connect(sp);sp.connect(g).connect(ac.destination);ses.sp=sp;ses.src=micSrcNode;}
 let sesIv=0,sesBar=null;
-async function sesStart(){if(ses)return;if(!micOn){try{await toggleMic();}catch(e){}}if(!micOn){alert('Ohne Mikrofon kein Mitschnitt.');return;}
-  ses={ch:[],n:0,sr:0,p0:0,log:[],t0:new Date(),last:{}};sesAttach();
+async function sesStart(kind){if(ses)return;if(!micOn){try{await toggleMic();}catch(e){}}if(!micOn){alert('Ohne Mikrofon kein Mitschnitt.');return;}
+  ses={ch:[],n:0,sr:0,p0:0,log:[],t0:new Date(),last:{},kind:kind||'uebung'};sesAttach();
   if(!sesBar){sesBar=document.createElement('div');sesBar.id='sesBar';
     sesBar.style.cssText='position:fixed;top:calc(env(safe-area-inset-top) + 6px);left:50%;transform:translateX(-50%);z-index:9999;display:flex;gap:6px;align-items:center;background:#2a0d0d;border:1px solid #c33;border-radius:20px;padding:4px 6px 4px 12px;font:700 14px system-ui;color:#fff;box-shadow:0 2px 10px #0008';
     sesBar.innerHTML='<span style="color:#f44">●</span><span id="sesT">0:00</span><button id="sesFlag" style="background:#c33;color:#fff;border:0;border-radius:14px;padding:6px 12px;font:800 15px system-ui;white-space:nowrap;min-width:112px">⚑ Fehler</button><button id="sesEnd" style="background:#444;color:#fff;border:0;border-radius:14px;padding:6px 10px;font:700 14px system-ui">⏹</button>';
     document.body.appendChild(sesBar);
     $('#sesFlag').onclick=()=>{SL({k:'flag'});const b=$('#sesFlag');b.textContent='✓ markiert';setTimeout(()=>b.textContent='⚑ Fehler',900);};
     $('#sesEnd').onclick=()=>sesStop();}
-  sesBar.style.display='flex';
+  sesBar.style.display=ses.kind==='test'?'none':'flex';
   // Zustand mitschreiben, sobald er sich ändert: Song/Töne, Position, Modus, Vorspielen, Trainingsschritt, Pegel
   let lvlT=0;
   sesIv=setInterval(()=>{if(!ses||!ses.p0)return;const L=ses.last,now=performance.now();
@@ -3547,14 +3549,14 @@ async function sesStart(){if(ses)return;if(!micOn){try{await toggleMic();}catch(
     const el=ses.n/(ses.sr||1);$('#sesT').textContent=Math.floor(el/60)+':'+String(Math.floor(el%60)).padStart(2,'0');},50);}
 function sesStop(){if(!ses)return;const r=ses;ses=null;clearInterval(sesIv);try{r.sp&&r.sp.disconnect();r.src&&r.src.disconnect(r.sp);}catch(e){}
   if(sesBar)sesBar.style.display='none';
-  const meta={app:'gitarrentrainer',kind:'uebung',v:1,date:r.t0.toISOString(),sampleRate:r.sr,micLabel:micInfo&&micInfo.label||'',bt:!!(micInfo&&micInfo.bt),micLat,a4:cal.a4,
+  const meta={app:'gitarrentrainer',kind:r.kind,v:1,date:r.t0.toISOString(),sampleRate:r.sr,micLabel:micInfo&&micInfo.label||'',bt:!!(micInfo&&micInfo.bt),micLat,a4:cal.a4,
     sens:+($('#sens')||{}).value||null,ua:navigator.userAgent,note:'log: [ms ab Tonspur-Beginn, Eintrag]',log:r.log};
   const info=new TextEncoder().encode(JSON.stringify(meta)),il=info.length+1+((info.length+1)%2),listLen=4+8+il,dataLen=r.n*2,total=44+dataLen+8+listLen;
   const head=new ArrayBuffer(44),v=new DataView(head);let o=0;const str=(dv,x)=>{for(let i=0;i<x.length;i++)dv.setUint8(o++,x.charCodeAt(i));};
   str(v,'RIFF');v.setUint32(o,total-8,true);o+=4;str(v,'WAVE');str(v,'fmt ');v.setUint32(o,16,true);o+=4;v.setUint16(o,1,true);o+=2;v.setUint16(o,1,true);o+=2;
   v.setUint32(o,r.sr,true);o+=4;v.setUint32(o,r.sr*2,true);o+=4;v.setUint16(o,2,true);o+=2;v.setUint16(o,16,true);o+=2;str(v,'data');v.setUint32(o,dataLen,true);
   const tail=new ArrayBuffer(8+listLen),t=new DataView(tail);o=0;str(t,'LIST');t.setUint32(o,listLen,true);o+=4;str(t,'INFO');str(t,'ICMT');t.setUint32(o,il,true);o+=4;new Uint8Array(tail,o,info.length).set(info);
-  const pad=n=>String(n).padStart(2,'0'),d=r.t0,name='gt-uebung_'+d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'_'+pad(d.getHours())+pad(d.getMinutes())+'.wav';
+  const pad=n=>String(n).padStart(2,'0'),d=r.t0,name='gt-'+(r.kind==='test'?'test':'uebung')+'_'+d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'_'+pad(d.getHours())+pad(d.getMinutes())+'.wav';
   const file=new File([head,...r.ch,tail],name,{type:'audio/wav'});const sec=Math.round(r.n/r.sr),flags=r.log.filter(x=>x[1].k==='flag').length;
   const m=document.createElement('div');m.className='modal on';m.innerHTML='<div class="mbox"><h3>Mitschnitt fertig</h3><div style="font-size:14px;line-height:1.5;margin-bottom:12px">'+Math.floor(sec/60)+':'+pad(sec%60)+' Min, '+(file.size/1048576).toFixed(1).replace('.',',')+' MB, '+flags+' × ⚑ markiert.<br>Bitte in <b>Google Drive</b> sichern (Teilen → Drive) und Claude Bescheid sagen.</div><button class="btn pri" style="width:100%" id="sesShare">In Google Drive sichern …</button><button class="btn" style="width:100%;margin-top:8px" id="sesX">Schließen</button></div>';
   document.body.appendChild(m);
@@ -3563,6 +3565,67 @@ function sesStop(){if(!ses)return;const r=ses;ses=null;clearInterval(sesIv);try{
   m.querySelector('#sesShare').onclick=async()=>{try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});done();return;}}catch(e){if(e&&e.name==='AbortError')return;}
     const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);done();};
   m.querySelector('#sesX').onclick=()=>{if(saved||confirm('Der Mitschnitt wurde noch nicht weitergegeben. Trotzdem schließen und verwerfen?'))m.remove();};}
+// ===== Erkennungs-Test: geführte Aufnahme mit bekannter „richtiger Antwort“ zu jedem Anschlag =====
+const RT=[
+ {id:'still',t:'Nichts spielen',d:'Gitarre ruhig halten, keine Saite berühren.',dur:12000,exp:'none'},
+ {id:'A',ch:'A',n:6,gap:2400,t:'A-Dur – normal',d:'Bei jedem grünen Kreis einmal anschlagen, so wie du immer spielst.',exp:'ok'},
+ {id:'A_leise',ch:'A',n:6,gap:2400,t:'A-Dur – leise',d:'Ganz sanft anschlagen, so leise wie es gerade noch klingt.',exp:'ok'},
+ {id:'A_laut',ch:'A',n:6,gap:2400,t:'A-Dur – laut',d:'Richtig kräftig anschlagen.',exp:'ok'},
+ {id:'A_schlampig',ch:'A',n:6,gap:2400,t:'A-Dur – schlampig',d:'Absichtlich unsauber: nur ein paar Saiten treffen, mal eine Saite schnarren lassen, Finger nicht ganz fest.',exp:'ok'},
+ {id:'D',ch:'D',n:6,gap:2400,t:'D-Dur – normal',d:'Bei jedem grünen Kreis einmal anschlagen.',exp:'ok'},
+ {id:'AD',seq:['A','D','A','D','A','D','A','D'],gap:2800,t:'Wechsel A ↔ D',d:'Immer den angezeigten Akkord greifen und beim grünen Kreis anschlagen.',exp:'ok'},
+ {id:'A_schnell',ch:'A',n:10,gap:750,t:'A-Dur – schnell',d:'Im Takt der Kreise locker auf und ab schlagen.',exp:'ok'},
+ {id:'falsch_ch',ch:'A',play:'C',n:6,gap:2400,t:'Falscher Akkord!',d:'Die App erwartet A-Dur – spiel absichtlich C-Dur. (Kein C? Dann G-Dur oder irgendeinen anderen Akkord.)',exp:'wrong'},
+ {id:'ton',note:[4,0],n:6,gap:2200,t:'Einzelton: A-Saite leer',d:'Nur die A-Saite anschlagen, normal laut.',exp:'ok'},
+ {id:'ton_leise',note:[3,2],n:6,gap:2200,t:'Einzelton: G-Saite 2. Bund – leise',d:'Sanft anschlagen.',exp:'ok'},
+ {id:'ton_falsch',note:[3,2],playN:[3,4],n:6,gap:2200,t:'Falscher Ton!',d:'Die App erwartet G-Saite 2. Bund – spiel absichtlich G-Saite 4. Bund.',exp:'wrong'},
+ {id:'laerm',t:'Geräusche – nicht spielen',d:'Sprich etwas, huste, klopf leicht auf den Tisch oder auf den Gitarrenkörper. Keine Saite anschlagen.',dur:15000,exp:'none'}];
+const rtShape=(ch,note)=>ch?libShape(ch):[{s:note[0],f:note[1],midi:OPENM[note[0]]+note[1],fg:note[1]?1:0}];
+let rt=null;
+async function rtStart(){if(ses){alert('Es läuft schon ein Mitschnitt – bitte erst beenden.');return;}
+  if(running&&!paused)start();stopPreview();if(demo)stopDemo();
+  await sesStart('test');if(!ses)return;keepAwake(true);
+  const o=document.createElement('div');o.id='rtO';o.style.cssText='position:fixed;inset:0;z-index:10000;background:#0e0c0b;color:#efe6dc;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 14px);font-family:Space Grotesk,system-ui;text-align:center';
+  o.innerHTML='<div style="display:flex;width:100%;justify-content:space-between;align-items:center;font:700 14px system-ui;color:#a3968a"><span><span style="color:#f44">●</span> Aufnahme · Test <span id="rtN"></span></span><span id="rtTm"></span></div>'
+   +'<div id="rtT" style="font-size:28px;font-weight:800;margin-top:18px;line-height:1.15"></div><div id="rtD" style="font-size:16px;line-height:1.4;color:#d6cabd;margin-top:8px;max-width:420px;min-height:66px"></div>'
+   +'<canvas id="rtC" style="width:150px;height:170px;margin-top:6px"></canvas><canvas id="rtR" style="width:170px;height:170px;margin-top:4px"></canvas><div id="rtS" style="font-size:20px;font-weight:800;min-height:28px;margin-top:6px"></div>'
+   +'<div style="flex:1"></div><div style="display:flex;gap:10px;width:100%;max-width:420px"><button class="btn" id="rtSkip" style="flex:1">Überspringen ⏭</button><button class="btn" id="rtEnd" style="flex:1">Beenden ⏹</button></div>';
+  document.body.appendChild(o);
+  rt={b:-1,o,t0:0,cues:[],ci:0,end:0,raf:0};
+  $('#rtSkip').onclick=()=>rtBlock(rt.b+1);$('#rtEnd').onclick=()=>{if(rt.b<RT.length-1&&!confirm('Test jetzt beenden? Das bisher Aufgenommene kannst du trotzdem schicken.'))return;rtFinish();};
+  // erst loslegen, wenn die Aufnahme wirklich läuft (sonst fehlt der Anfang im Protokoll)
+  for(let k=0;k<60&&ses&&!ses.p0;k++)await new Promise(r=>setTimeout(r,50));
+  if(!rt)return;SL({k:'test-start',bloecke:RT.map(b=>b.id)});rtBlock(0);rt.raf=requestAnimationFrame(rtLoop);}
+function rtBlock(i){if(!rt)return;if(i>=RT.length){rtFinish();return;}
+  const B=RT[i],now=performance.now();rt.b=i;rt.ci=0;rt.cues=[];
+  const prep=3500;   // Zeit zum Lesen und Greifen
+  if(B.dur){rt.end=now+prep+B.dur;}
+  else{const n=B.seq?B.seq.length:B.n;for(let k=0;k<n;k++){const ch=B.seq?B.seq[k]:B.ch;rt.cues.push({t:now+prep+k*B.gap,ch,k});}rt.end=now+prep+(n-1)*B.gap+1600;}
+  rt.start=now+prep;
+  $('#rtN').textContent=(i+1)+'/'+RT.length;$('#rtT').textContent=B.t;$('#rtD').textContent=B.d;
+  const shapeCh=B.play||B.ch||(B.seq&&B.seq[0]),shN=B.playN||B.note;rtDraw(shapeCh?rtShape(shapeCh):shN?rtShape(null,shN):null,shapeCh||'');
+  const exp=B.ch||B.seq?null:B.note?[OPENM[B.note[0]]+B.note[1]]:[];
+  SL({k:'test-block',b:B.id,i,exp:B.exp,ch:B.ch||null,seq:B.seq||null,note:B.note||null,spielt:B.play||B.playN||null,start:Math.round(rt.start-(ses?ses.p0:0))});}
+function rtDraw(sh,name){const c=$('#rtC');const ctx=c.getContext('2d');const r=fit(c,ctx);ctx.clearRect(0,0,r.width,r.height);if(!sh){return;}drawDiag(ctx,22,2,r.width-44,r.height-4,sh,name,1,true);}
+function rtLoop(){if(!rt)return;const now=performance.now(),B=RT[rt.b],c=$('#rtR'),ctx=c.getContext('2d'),r=fit(c,ctx),W=r.width,H=r.height,cx=W/2,cy=H/2,R=Math.min(W,H)/2-8;
+  ctx.clearRect(0,0,W,H);
+  // Kreis: füllt sich bis zum nächsten Anschlag, wird grün bei „jetzt“
+  let txt='',p=0,hot=false;
+  if(now<rt.start){p=1-(rt.start-now)/3500;txt='Gleich geht’s los …';}
+  else if(B.dur){p=(now-rt.start)/B.dur;txt=B.exp==='none'?'🤫 '+Math.ceil((rt.end-now)/1000)+' s':'';}
+  else{while(rt.ci<rt.cues.length&&now>=rt.cues[rt.ci].t){const q=rt.cues[rt.ci];SL({k:'cue',b:B.id,n:q.k,ch:q.ch||null,note:B.note||null,exp:B.exp},q.t);rt.ci++;
+      if(B.seq&&rt.ci<rt.cues.length)rtDraw(rtShape(rt.cues[rt.ci].ch),rt.cues[rt.ci].ch);}
+    const last=rt.ci>0?rt.cues[rt.ci-1].t:rt.start-B.gap,next=rt.ci<rt.cues.length?rt.cues[rt.ci].t:null;
+    hot=now-last<Math.min(450,B.gap*.5)&&rt.ci>0;p=next?(now-last)/(next-last):1;
+    txt=rt.ci<rt.cues.length||hot?'Anschlag '+Math.min(rt.cues.length,rt.ci+(hot?0:1))+' von '+rt.cues.length:'✓';}
+  ctx.lineWidth=10;ctx.strokeStyle='#2a2420';ctx.beginPath();ctx.arc(cx,cy,R,0,7);ctx.stroke();
+  ctx.strokeStyle='#f2a541';ctx.beginPath();ctx.arc(cx,cy,R,-Math.PI/2,-Math.PI/2+Math.max(0,Math.min(1,p))*Math.PI*2);ctx.stroke();
+  if(hot){ctx.fillStyle='#3ecf6a';ctx.beginPath();ctx.arc(cx,cy,R-10,0,7);ctx.fill();ctx.fillStyle='#08140c';ctx.font='800 34px Space Grotesk';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('jetzt!',cx,cy);}
+  $('#rtS').textContent=txt;const el=ses?ses.n/(ses.sr||1):0;$('#rtTm').textContent=Math.floor(el/60)+':'+String(Math.floor(el%60)).padStart(2,'0');
+  if(now>=rt.end)rtBlock(rt.b+1);
+  if(rt)rt.raf=requestAnimationFrame(rtLoop);}
+function rtFinish(){if(!rt)return;cancelAnimationFrame(rt.raf);SL({k:'test-ende',bis:RT[rt.b]&&RT[rt.b].id});rt.o.remove();rt=null;keepAwake(false);sesStop();sesLbl();}
+$('#rtGo').onclick=()=>rtStart();
 function simLbl(){document.querySelectorAll('.simT').forEach(b=>{b.classList.toggle('on',simpleDet);b.setAttribute('aria-pressed',simpleDet);});const c=$('#simChk');if(c)c.checked=simpleDet;}
 function setSimple(v,say){simpleDet=!!v;store.set('gt-simple',simpleDet);simQ.length=0;lastUsedOn=performance.now();simLbl();
   if(say){const tx=simpleDet?'👊 Einfache Erkennung: jeder Anschlag geht weiter':'🎯 Genaue Erkennung: Ton und Akkord werden geprüft';subtitle(tx);setTimeout(()=>{if($('#sub span').textContent===tx)subtitle('');},2500);}}
